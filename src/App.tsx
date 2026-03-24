@@ -1,8 +1,9 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
+import { DashboardLayout } from './components/DashboardLayout';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { SignUp } from './pages/SignUp';
@@ -16,6 +17,7 @@ import { Contact } from './pages/Contact';
 import { Privacy } from './pages/Privacy';
 import { Terms } from './pages/Terms';
 import { Profile } from './pages/Profile';
+import { Settings } from './pages/Settings';
 import { Results } from './pages/Results';
 import { ImageAnalysis } from './pages/ImageAnalysis';
 
@@ -51,70 +53,28 @@ export default function App() {
               <Route path="contact" element={<Contact />} />
               <Route path="privacy" element={<Privacy />} />
               <Route path="terms" element={<Terms />} />
-              <Route 
-                path="profile" 
-                element={
-                  <ProtectedRoute>
-                    <Profile />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="dashboard" 
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="upload" 
-                element={
-                  <ProtectedRoute>
-                    <Upload />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="analysis/:id" 
-                element={
-                  <ProtectedRoute>
-                    <Analysis />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="comparison" 
-                element={
-                  <ProtectedRoute>
-                    <Comparison />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="results" 
-                element={
-                  <ProtectedRoute>
-                    <Results />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="image-analysis" 
-                element={
-                  <ProtectedRoute>
-                    <ImageAnalysis />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="deadlines" 
-                element={
-                  <ProtectedRoute>
-                    <Deadlines />
-                  </ProtectedRoute>
-                } 
-              />
+            </Route>
+
+            {/* Dashboard Routes with Sidebar */}
+            <Route 
+              path="/" 
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout>
+                    <Outlet />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            >
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="profile" element={<Profile />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="upload" element={<Upload />} />
+              <Route path="analysis/:id" element={<Analysis />} />
+              <Route path="comparison" element={<Comparison />} />
+              <Route path="results" element={<Results />} />
+              <Route path="image-analysis" element={<ImageAnalysis />} />
+              <Route path="deadlines" element={<Deadlines />} />
             </Route>
           </Routes>
         </Router>

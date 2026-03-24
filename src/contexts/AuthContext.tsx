@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, onAuthStateChanged } from 'firebase/auth';
+import { User, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth, db } from '../firebase';
 import { doc, getDoc, setDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 
@@ -7,6 +7,7 @@ interface UserProfile {
   uid: string;
   email: string;
   displayName: string;
+  photoURL?: string;
   createdAt: any;
   status: 'active';
   plan: 'free' | 'avocat' | 'cabinet';
@@ -15,10 +16,13 @@ interface UserProfile {
   settings?: {
     notifications: boolean;
     emailAlerts: boolean;
+    marketingEmails: boolean;
+    deadlineAlerts: boolean;
     twoFactor: boolean;
     language: string;
     theme: string;
     publicProfile: boolean;
+    autoRenewal: boolean;
   };
 }
 
@@ -26,12 +30,16 @@ interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  logout: () => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   profile: null,
   loading: true,
+  logout: async () => {},
+  signInWithGoogle: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -72,6 +80,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               plan: 'free',
               role: 'user',
               contractsCount: 0,
+              settings: {
+                notifications: true,
+                emailAlerts: true,
+                marketingEmails: false,
+                deadlineAlerts: true,
+                twoFactor: false,
+                language: 'French',
+                theme: 'dark',
+                publicProfile: false,
+                autoRenewal: true,
+              }
             };
             try {
               await setDoc(userRef, newProfile);
@@ -98,8 +117,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  const logout = () => signOut(auth);
+
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      console.error("Google Sign In Error:", error);
+      throw error;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, profile, loading }}>
+    <AuthContext.Provider value={{ user, profile, loading, logout, signInWithGoogle }}>
       {children}
     </AuthContext.Provider>
   );

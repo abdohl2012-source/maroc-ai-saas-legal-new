@@ -36,6 +36,21 @@
           "type": "string",
           "format": "date-time",
           "description": "When the user account was created."
+        },
+        "settings": {
+          "type": "object",
+          "description": "User preferences and configuration.",
+          "properties": {
+            "notifications": { "type": "boolean" },
+            "emailAlerts": { "type": "boolean" },
+            "marketingEmails": { "type": "boolean" },
+            "deadlineAlerts": { "type": "boolean" },
+            "twoFactor": { "type": "boolean" },
+            "language": { "type": "string" },
+            "theme": { "type": "string" },
+            "publicProfile": { "type": "boolean" },
+            "autoRenewal": { "type": "boolean" }
+          }
         }
       },
       "required": ["uid", "email", "plan", "contractsCount", "createdAt"]
