@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MarocLegal AI</title>
+    <script>
+      // Global error handler to capture stack traces
+      window.addEventListener('error', function(event) {
+        if (event.error && event.error.message && event.error.message.indexOf('fetch') !== -1) {
+          console.error('Caught fetch-related error:', event.error);
+          if (event.error.stack) {
+            console.error('Stack trace:', event.error.stack);
+          }
+        }
+      }, true);
+
+      // Defensive check to prevent polyfills from crashing when trying to overwrite read-only fetch
+      (function() {
+        try {
+          var originalFetch = window.fetch;
+          var desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+          
+          if (desc && (!desc.writable || !desc.set)) {
+            // If it's a getter-only property, try to redefine it with a dummy setter
+            Object.defineProperty(window, 'fetch', {
+              get: function() { return originalFetch; },
+              set: function(v) { 
+                console.warn('Attempted to overwrite window.fetch with:', v);
+                // Do nothing to prevent the TypeError
+              },
+              configurable: true,
+              enumerable: true
+            });
+            console.log('Successfully patched window.fetch with a dummy setter.');
+          }
+        } catch (e) {
+          console.warn('Failed to patch window.fetch (it might be non-configurable):', e);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A lawyer or law firm using MarocLegal AI.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's full name or firm name."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "avocat", "cabinet"],
+          "description": "The user's subscription plan."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "The user's role."
+        },
+        "contractsCount": {
+          "type": "number",
+          "description": "Number of contracts analyzed this month."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the user account was created."
+        }
+      },
+      "required": ["uid", "email", "plan", "contractsCount", "createdAt"]
+    },
+    "Contract": {
+      "title": "Contract",
+      "description": "A legal contract uploaded for analysis.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who uploaded the contract."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "The original file name of the uploaded PDF."
+        },
+        "fileUrl": {
+          "type": "string",
+          "description": "The URL to access the uploaded PDF in Firebase Storage."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["processing", "completed", "failed"],
+          "description": "The current status of the AI analysis."
+        },
+        "analysis": {
+          "type": "object",
+          "description": "The structured AI analysis results.",
+          "properties": {
+            "summary": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "dangerous_clauses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "clause_text": { "type": "string" },
+                  "risk_description": { "type": "string" },
+                  "legal_reference": { "type": "string" },
+                  "severity": { "type": "string", "enum": ["danger", "warning", "ok"] }
+                }
+              }
+            },
+            "risk_score": { "type": "number" },
+            "risk_justification": { "type": "string" },
+            "recommendations": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the contract was uploaded."
+        }
+      },
+      "required": ["userId", "fileName", "fileUrl", "status", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "A message sent through the contact form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The sender's name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The sender's email address."
+        },
+        "message": {
+          "type": "string",
+          "description": "The message content."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "read", "replied"],
+          "description": "Status of the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the message was sent."
+        }
+      },
+      "required": ["name", "email", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles and subscription details."
+    },
+    "/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/Contract" },
+      "description": "Stores uploaded contracts and their AI analysis results."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Stores messages sent from the contact form."
+    }
+  }
+}

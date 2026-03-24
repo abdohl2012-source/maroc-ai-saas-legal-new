@@ -1,0 +1,125 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          ("email" in request.auth.token && request.auth.token.email == "belamrihicham465@gmail.com" && "email_verified" in request.auth.token && request.auth.token.email_verified == true) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+        );
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function userIdUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+
+    function userIdNotModified() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'plan', 'role', 'contractsCount', 'createdAt', 'status']) &&
+             (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() < 128)) &&
+             (!('email' in data) || (data.email is string && isValidEmail(data.email) && data.email.size() < 256)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('plan' in data) || (data.plan in ['free', 'avocat', 'cabinet'])) &&
+             (!('role' in data) || (data.role in ['user', 'admin'])) &&
+             (!('contractsCount' in data) || (data.contractsCount is number && data.contractsCount >= 0)) &&
+             (!('status' in data) || (data.status in ['active', 'inactive'])) &&
+             (!('createdAt' in data) || (data.createdAt is timestamp));
+    }
+
+    function isCompleteUser(data) {
+      return hasRequiredFields(['uid', 'email', 'plan', 'role', 'contractsCount', 'createdAt', 'status']) &&
+             isValidUser(data);
+    }
+
+    function isValidContract(data) {
+      return hasOnlyAllowedFields(['userId', 'fileName', 'fileUrl', 'status', 'analysis', 'createdAt']) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() < 128 &&
+             data.fileName is string && data.fileName.size() > 0 && data.fileName.size() < 256 &&
+             data.fileUrl is string && data.fileUrl.size() > 0 && data.fileUrl.size() < 1024 &&
+             data.status in ['processing', 'completed', 'failed'] &&
+             (!('analysis' in data) || data.analysis is map) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return hasOnlyAllowedFields(['name', 'email', 'message', 'createdAt', 'status']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && isValidEmail(data.email) && data.email.size() < 256 &&
+             data.message is string && data.message.size() > 0 && data.message.size() < 2000 &&
+             data.status in ['new', 'read', 'replied'] &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isCompleteUser(request.resource.data) && uidUnchanged() && request.resource.data.plan == 'free' && request.resource.data.contractsCount == 0 && request.resource.data.role == 'user';
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && uidNotModified() && request.resource.data.plan == resource.data.plan && request.resource.data.role == resource.data.role &&
+        (
+          (request.resource.data.contractsCount == resource.data.contractsCount && request.resource.data.status == resource.data.status) ||
+          (request.resource.data.contractsCount == resource.data.contractsCount + 1 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contractsCount']))
+        )) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /contracts/{contractId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidContract(request.resource.data) && userIdUnchanged();
+      allow update: if isDocOwner() && isValidContract(request.resource.data) && userIdNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /contacts/{contactId} {
+      allow create: if isValidContact(request.resource.data);
+      allow read, update, delete: if false; // Only backend or admin can read/update
+    }
+  }
+}
