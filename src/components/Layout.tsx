@@ -7,6 +7,7 @@ import { signOut } from 'firebase/auth';
 import { Scale, LogOut, LayoutDashboard, Upload, Globe, ChevronDown, Settings as SettingsIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../utils/cn';
+import { Logo } from './Logo';
 
 export const Layout: React.FC = () => {
   const { user, profile } = useAuth();
@@ -37,10 +38,7 @@ export const Layout: React.FC = () => {
         )}
       >
         <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 group">
-            <Scale className="w-8 h-8 text-[#d4af37] group-hover:scale-110 transition-transform" />
-            <span className="font-bold text-xl tracking-tight font-serif">MarocLegal</span>
-          </Link>
+          <Logo />
 
           <nav className="flex items-center gap-6">
             <Link to="/pricing" className="text-sm font-medium text-gray-300 hover:text-[#d4af37] transition-colors">
@@ -89,10 +87,7 @@ export const Layout: React.FC = () => {
 
       <footer className="border-t border-[#d4af37]/30 py-12 bg-[#001a33] relative z-10">
         <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-8">
-          <div className="flex items-center gap-2">
-            <Scale className="w-6 h-6 text-[#d4af37]" />
-            <span className="font-bold text-lg font-serif">MarocLegal</span>
-          </div>
+          <Logo />
           <div className="flex gap-8 text-gray-400 text-sm">
             <Link to="/privacy" className="hover:text-[#d4af37] transition-colors">Privacy</Link>
             <Link to="/terms" className="hover:text-[#d4af37] transition-colors">Terms</Link>

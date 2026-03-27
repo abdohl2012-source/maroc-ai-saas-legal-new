@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { doc, updateDoc } from 'firebase/firestore';
+import { logActivity } from '../utils/activityLogger';
 import { User, Mail, Shield, Save, Loader2, AlertCircle, CheckCircle, UserCog } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -37,6 +38,15 @@ export const Profile: React.FC = () => {
       await updateDoc(userRef, {
         displayName: displayName
       });
+      
+      // Log Activity
+      await logActivity({
+        userId: user.uid,
+        type: 'profile_update',
+        description: 'Mise à jour du profil utilisateur',
+        metadata: { previousName: profile.displayName, newName: displayName }
+      });
+
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
     } catch (error: any) {

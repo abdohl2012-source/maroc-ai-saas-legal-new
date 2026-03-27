@@ -2,6 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Eye, EyeOff, Mail, Lock, User, Chrome, Twitter, Gamepad2 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { Logo } from '../Logo';
 
 interface SignupFormProps {
     onSubmit: (name: string, email: string, password: string) => void;
@@ -101,7 +102,8 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSubmit, onGoogleSignup }) => 
 
     return (
         <div className="p-8 rounded-2xl backdrop-blur-sm bg-[#0a1628]/80 border border-white/10 shadow-2xl">
-            <div className="mb-8 text-center">
+            <div className="mb-8 text-center flex flex-col items-center">
+                <Logo className="mb-6" />
                 <h2 className="text-3xl font-bold mb-2 text-white">
                     Create Account
                 </h2>

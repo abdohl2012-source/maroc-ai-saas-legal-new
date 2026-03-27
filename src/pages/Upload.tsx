@@ -10,6 +10,7 @@ import { PDFDocument } from 'pdf-lib';
 import { cn } from '../utils/cn';
 
 import { handleFirestoreError, OperationType } from '../utils/firestoreErrorHandler';
+import { logActivity } from '../utils/activityLogger';
 import { Sparkles as SparklesComp } from '../components/ui/sparkles';
 import { TimelineContent } from '../components/ui/timeline-animation';
 import { VerticalCutReveal } from '../components/ui/vertical-cut-reveal';
@@ -182,7 +183,15 @@ export const Upload: React.FC = () => {
 
       const docRef = await addDoc(collection(db, 'contracts'), contractData);
 
-      // 3. Navigate to analysis page immediately
+      // 3. Log Activity
+      await logActivity({
+        userId: user.uid,
+        type: 'analysis',
+        description: `Analyse du contrat: ${fileName}`,
+        metadata: { contractId: docRef.id }
+      });
+
+      // 4. Navigate to analysis page immediately
       navigate(`/analysis/${docRef.id}`);
 
       // 4. Call backend to process the file (Fire and forget)

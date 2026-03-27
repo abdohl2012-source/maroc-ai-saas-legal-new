@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
+import { logActivity } from '../utils/activityLogger';
 import SignupPage from '../components/ui/gaming-signup';
 import { Eye, EyeOff, Mail, Lock, Chrome } from 'lucide-react';
+import { Logo } from '../components/Logo';
 
 // Reusing FormInput from gaming-signup.tsx would be better, but for now I'll implement a simple version here.
 const FormInput = ({ icon, type, placeholder, value, onChange, required }: any) => (
@@ -35,7 +37,14 @@ export const Login: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      if (result.user) {
+        await logActivity({
+          userId: result.user.uid,
+          type: 'login',
+          description: 'Connexion réussie via email'
+        });
+      }
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Failed to sign in.');
@@ -48,7 +57,14 @@ export const Login: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      if (result.user) {
+        await logActivity({
+          userId: result.user.uid,
+          type: 'login',
+          description: 'Connexion réussie via Google'
+        });
+      }
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Failed to sign in with Google.');
@@ -62,7 +78,8 @@ export const Login: React.FC = () => {
       <SignupPage.VideoBackground videoUrl="https://videos.pexels.com/video-files/8128311/8128311-uhd_2560_1440_25fps.mp4" />
 
       <div className="relative z-20 w-full max-w-md animate-fadeIn p-8 rounded-2xl backdrop-blur-sm bg-[#0a1628]/80 border border-white/10 shadow-2xl">
-        <div className="mb-8 text-center">
+        <div className="mb-8 text-center flex flex-col items-center">
+            <Logo className="mb-6" />
             <h2 className="text-3xl font-bold mb-2 text-white">Welcome Back</h2>
             <p className="text-white/60">Sign in to your account</p>
         </div>

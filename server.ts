@@ -25,12 +25,53 @@ if (process.env.FIREBASE_ADMIN_SDK_KEY) {
   }
 }
 
-function getGeminiAI() {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function callOpenRouter(messages: any[], model: string = "google/gemini-2.0-flash-lite-preview-02-05:free", jsonMode: boolean = false) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY environment variable is missing. Please configure it in your .env file.");
+    console.error("OPENROUTER_API_KEY is missing in environment variables");
+    throw new Error("AI Service Configuration Error: API Key is missing. Please check your environment variables.");
   }
-  return new GoogleGenAI({ apiKey });
+
+  console.log(`Calling OpenRouter with model: ${model}, jsonMode: ${jsonMode}`);
+
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.APP_URL || "http://localhost:3000",
+        "X-Title": "MarocLegal AI",
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        response_format: jsonMode ? { type: "json_object" } : undefined,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`OpenRouter API error (${response.status}):`, errorText);
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch (e) {
+        errorData = { error: { message: errorText } };
+      }
+      throw new Error(`AI Service Error: ${errorData.error?.message || response.statusText}`);
+    }
+
+    const data = await response.json();
+    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+      console.error("Unexpected OpenRouter response format:", JSON.stringify(data));
+      throw new Error("AI Service Error: Unexpected response format from AI provider.");
+    }
+    return data.choices[0].message.content;
+  } catch (error: any) {
+    console.error("Error in callOpenRouter:", error);
+    throw error;
+  }
 }
 
 async function startServer() {
@@ -143,176 +184,64 @@ async function startServer() {
         return res.status(400).json({ error: "fileUrl, contractId, and userId are required" });
       }
 
-      // 1. Download File
+      // 1. Download and Parse File
       const fileResponse = await fetch(fileUrl);
       if (!fileResponse.ok) {
         throw new Error(`Failed to download file: ${fileResponse.statusText}`);
       }
-      const contentType = fileResponse.headers.get("content-type") || "application/pdf";
       const arrayBuffer = await fileResponse.arrayBuffer();
-      const base64Data = Buffer.from(arrayBuffer).toString('base64');
+      const buffer = Buffer.from(arrayBuffer);
+      
+      let contractText = "";
+      try {
+        const pdfData = await pdfParse(buffer);
+        contractText = pdfData.text;
+      } catch (e) {
+        console.error("PDF parse error, falling back to raw buffer string:", e);
+        contractText = buffer.toString('utf-8').slice(0, 50000);
+      }
 
-      // 2. Call Gemini API with native file support
-      const ai = getGeminiAI();
-
+      // 2. Call OpenRouter API
       const prompt = `You are a Senior Moroccan Legal Counsel with 20+ years of experience in corporate, labor, and civil law.
-Analyze this document (PDF or Image) with extreme precision according to the Moroccan legal framework, specifically:
-- Dahir des Obligations et des Contrats (D.O.C)
-- Moroccan Labor Code (Code du Travail)
-- Law 31-08 (Consumer Protection)
-- Moroccan Commercial Code (Code de Commerce)
-- Law 17-95 (Sociétés Anonymes) and Law 5-96 (Other Companies)
+Analyze this contract text with extreme precision according to the Moroccan legal framework (D.O.C, Labor Code, Law 31-08, etc.).
 
-Your task is to provide a "Maximized Analysis" that includes:
-1. A high-level executive summary.
-2. Identification of the contract type and parties.
-3. A list of key dates and deadlines found in the text.
-4. A detailed breakdown of dangerous or unfair clauses with specific legal references to Moroccan articles.
-5. A list of CRITICAL MISSING CLAUSES that should be included to protect the user's interests under Moroccan law.
-6. An overall risk score (0-10), compliance score (0-100%), and negotiation leverage (0-10).
-7. Strategic recommendations for negotiation.
-8. Financial terms and obligations.
-9. A list of the most important clauses found in the contract for quick review.
-10. A list of all Moroccan legal references cited in the analysis.
+Contract Text:
+${contractText.slice(0, 40000)}
 
-The document may be in Arabic, French, or English. Your analysis MUST be in English.
-`;
+Your task is to provide a "Maximized Analysis" in JSON format with the following structure:
+{
+  "contract_info": { "type": string, "parties": string[], "jurisdiction": string, "language": string },
+  "summary": string[],
+  "key_dates": [{ "event": string, "date": string, "significance": string }],
+  "financial_terms": { "total_value": string, "payment_schedule": string, "penalties": string },
+  "obligations": [{ "party": string, "responsibility": string }],
+  "dangerous_clauses": [{ "clause_title": string, "clause_text": string, "risk_description": string, "legal_reference": string, "severity": "danger"|"warning"|"info", "mitigation_suggestion": string }],
+  "key_clauses": [{ "title": string, "content": string, "importance": string }],
+  "missing_clauses": [{ "title": string, "description": string, "importance": string }],
+  "legal_references": string[],
+  "scores": { "risk_score": number, "compliance_score": number, "negotiation_leverage": number },
+  "risk_justification": string,
+  "recommendations": string[]
+}
 
-      const aiResponse = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview",
-        contents: [
-          {
-            inlineData: {
-              mimeType: contentType,
-              data: base64Data
-            }
-          },
-          { text: prompt }
-        ],
-        config: {
-          systemInstruction: "You are the ultimate Moroccan Legal AI. You output ONLY valid JSON. Be extremely critical and thorough. Use professional legal terminology. Ensure every dangerous clause has a specific Moroccan legal reference.",
-          temperature: 0.1,
-          maxOutputTokens: 8192,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              contract_info: {
-                type: Type.OBJECT,
-                properties: {
-                  type: { type: Type.STRING },
-                  parties: { type: Type.ARRAY, items: { type: Type.STRING } },
-                  jurisdiction: { type: Type.STRING },
-                  language: { type: Type.STRING }
-                },
-                required: ["type", "parties", "jurisdiction", "language"]
-              },
-              summary: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              key_dates: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    event: { type: Type.STRING },
-                    date: { type: Type.STRING },
-                    significance: { type: Type.STRING }
-                  },
-                  required: ["event", "date", "significance"]
-                }
-              },
-              financial_terms: {
-                type: Type.OBJECT,
-                properties: {
-                  total_value: { type: Type.STRING },
-                  payment_schedule: { type: Type.STRING },
-                  penalties: { type: Type.STRING }
-                }
-              },
-              obligations: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    party: { type: Type.STRING },
-                    responsibility: { type: Type.STRING }
-                  }
-                }
-              },
-              dangerous_clauses: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    clause_title: { type: Type.STRING },
-                    clause_text: { type: Type.STRING },
-                    risk_description: { type: Type.STRING },
-                    legal_reference: { type: Type.STRING },
-                    severity: { type: Type.STRING, enum: ["danger", "warning", "info"] },
-                    mitigation_suggestion: { type: Type.STRING }
-                  },
-                  required: ["clause_title", "clause_text", "risk_description", "legal_reference", "severity", "mitigation_suggestion"]
-                }
-              },
-              key_clauses: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    content: { type: Type.STRING },
-                    importance: { type: Type.STRING }
-                  }
-                }
-              },
-              missing_clauses: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    description: { type: Type.STRING },
-                    importance: { type: Type.STRING }
-                  },
-                  required: ["title", "description", "importance"]
-                }
-              },
-              legal_references: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              scores: {
-                type: Type.OBJECT,
-                properties: {
-                  risk_score: { type: Type.NUMBER },
-                  compliance_score: { type: Type.NUMBER },
-                  negotiation_leverage: { type: Type.NUMBER }
-                },
-                required: ["risk_score", "compliance_score", "negotiation_leverage"]
-              },
-              risk_justification: { type: Type.STRING },
-              recommendations: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              }
-            },
-            required: ["contract_info", "summary", "key_dates", "dangerous_clauses", "missing_clauses", "scores", "risk_justification", "recommendations"]
-          }
-        }
-      });
+The document may be in Arabic, French, or English. Your analysis MUST be in English. Output ONLY the JSON object.`;
 
-      const jsonStr = aiResponse.text;
-      if (!jsonStr) {
-        throw new Error("Unexpected empty response from Gemini");
+      const aiResponse = await callOpenRouter([
+        { role: "system", content: "You are the ultimate Moroccan Legal AI. You output ONLY valid JSON. Be extremely critical and thorough. Use professional legal terminology. Ensure every dangerous clause has a specific Moroccan legal reference." },
+        { role: "user", content: prompt }
+      ], "google/gemini-2.0-flash-lite-preview-02-05:free", true);
+
+      if (!aiResponse) {
+        throw new Error("Unexpected empty response from AI service");
       }
 
       let analysis;
       try {
-        analysis = JSON.parse(jsonStr);
+        // Clean up potential markdown code blocks
+        const cleanedResponse = aiResponse.replace(/```json/g, '').replace(/```/g, '').trim();
+        analysis = JSON.parse(cleanedResponse);
       } catch (parseError) {
-        console.error("Failed to parse AI response:", jsonStr);
+        console.error("Failed to parse AI response:", aiResponse);
         throw new Error("Invalid JSON response from AI model");
       }
 
@@ -322,7 +251,7 @@ The document may be in Arabic, French, or English. Your analysis MUST be in Engl
         await db.collection('contracts').doc(contractId).update({
           status: 'completed',
           analysis: analysis,
-          text: "PDF Content Analyzed Natively"
+          text: contractText.slice(0, 10000)
         });
         
         await db.collection('users').doc(userId).update({
@@ -357,7 +286,6 @@ The document may be in Arabic, French, or English. Your analysis MUST be in Engl
         return res.status(400).json({ error: "clauseText and riskDescription are required" });
       }
 
-      const ai = getGeminiAI();
       const prompt = `You are a Senior Moroccan Legal Counsel. 
 A contract of type "${contractType || 'General'}" contains the following dangerous clause:
 "${clauseText}"
@@ -368,24 +296,18 @@ Your task is to rewrite this clause to be "Fair and Protective" for the user whi
 Provide the rewritten clause in the same language as the original (French, Arabic, or English).
 If the original is in French, provide the French version. If Arabic, provide Arabic.
 
-Output ONLY the rewritten clause text. No preamble, no explanation.
-`;
+Output ONLY the rewritten clause text. No preamble, no explanation.`;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview",
-        contents: prompt,
-        config: {
-          systemInstruction: "You are a Moroccan Legal Redlining Expert. You only output the rewritten clause text.",
-          temperature: 0.2,
-        }
-      });
+      const aiResponse = await callOpenRouter([
+        { role: "system", content: "You are a Moroccan Legal Redlining Expert. You only output the rewritten clause text." },
+        { role: "user", content: prompt }
+      ]);
 
-      const jsonStr = response.text;
-      if (!jsonStr) {
-        throw new Error("Unexpected empty response from Gemini");
+      if (!aiResponse) {
+        throw new Error("Unexpected empty response from AI service");
       }
 
-      res.json({ redlinedText: jsonStr });
+      res.json({ redlinedText: aiResponse.trim() });
     } catch (error: any) {
       console.error("Redline error:", error);
       res.status(500).json({ 
@@ -402,72 +324,48 @@ Output ONLY the rewritten clause text. No preamble, no explanation.
         return res.status(400).json({ error: "Two file URLs are required" });
       }
 
-      // 1. Download both PDFs
+      // 1. Download and Parse both PDFs
       const [res1, res2] = await Promise.all([fetch(fileUrl1), fetch(fileUrl2)]);
       const [buf1, buf2] = await Promise.all([res1.arrayBuffer(), res2.arrayBuffer()]);
-      const base64_1 = Buffer.from(buf1).toString('base64');
-      const base64_2 = Buffer.from(buf2).toString('base64');
+      
+      const [pdf1, pdf2] = await Promise.all([
+        pdfParse(Buffer.from(buf1)),
+        pdfParse(Buffer.from(buf2))
+      ]);
 
-      const ai = getGeminiAI();
       const prompt = `You are a Moroccan Legal Comparison Expert. 
 Compare these two versions of the same contract (Version A and Version B).
 Identify the key legal differences between them. 
-Focus on:
-- Changes in liability and indemnity.
-- Changes in payment terms or amounts.
-- Changes in termination rights.
-- Changes in notice periods.
-- Any "hidden" traps introduced in Version B.
 
-Explain the "Legal Impact" of each change for the user under Moroccan law.
-`;
+Version A:
+${pdf1.text.slice(0, 20000)}
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview",
-        contents: [
-          { inlineData: { mimeType: "application/pdf", data: base64_1 } },
-          { inlineData: { mimeType: "application/pdf", data: base64_2 } },
-          { text: prompt }
-        ],
-        config: {
-          systemInstruction: "You are a Moroccan Legal Comparison Expert. You output ONLY valid JSON.",
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              overall_summary: { type: Type.STRING },
-              differences: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    topic: { type: Type.STRING },
-                    version_a: { type: Type.STRING },
-                    version_b: { type: Type.STRING },
-                    legal_impact: { type: Type.STRING },
-                    severity: { type: Type.STRING, enum: ["danger", "warning", "info"] }
-                  },
-                  required: ["topic", "version_a", "version_b", "legal_impact", "severity"]
-                }
-              },
-              recommendation: { type: Type.STRING }
-            },
-            required: ["overall_summary", "differences", "recommendation"]
-          }
-        }
-      });
+Version B:
+${pdf2.text.slice(0, 20000)}
 
-      const jsonStr = response.text;
-      if (!jsonStr) {
-        throw new Error("Unexpected empty response from Gemini comparison");
+Your task is to provide a JSON comparison with this structure:
+{
+  "overall_summary": string,
+  "differences": [{ "topic": string, "version_a": string, "version_b": string, "legal_impact": string, "severity": "danger"|"warning"|"info" }],
+  "recommendation": string
+}
+Output ONLY the JSON object.`;
+
+      const aiResponse = await callOpenRouter([
+        { role: "system", content: "You are a Moroccan Legal Comparison Expert. You output ONLY valid JSON." },
+        { role: "user", content: prompt }
+      ], "google/gemini-2.0-flash-lite-preview-02-05:free", true);
+
+      if (!aiResponse) {
+        throw new Error("Unexpected empty response from AI service comparison");
       }
 
       let comparison;
       try {
-        comparison = JSON.parse(jsonStr);
+        const cleanedResponse = aiResponse.replace(/```json/g, '').replace(/```/g, '').trim();
+        comparison = JSON.parse(cleanedResponse);
       } catch (parseError) {
-        console.error("Failed to parse comparison response:", jsonStr);
+        console.error("Failed to parse comparison response:", aiResponse);
         throw new Error("Invalid JSON response from comparison model");
       }
 
@@ -488,93 +386,6 @@ Explain the "Legal Impact" of each change for the user under Moroccan law.
         return res.status(400).json({ error: "contractId and message are required" });
       }
 
-      const isThinking = mode === 'thinking';
-      const modelName = isThinking ? "gemini-3.1-pro-preview" : "gemini-3.1-flash-lite-preview";
-
-      if (!admin.apps.length) {
-        throw new Error("Firebase Admin is not initialized.");
-      }
-
-      const contractDoc = await admin.firestore().collection('contracts').doc(contractId).get();
-      if (!contractDoc.exists) {
-        return res.status(404).json({ error: "Contract not found" });
-      }
-
-      const contractData = contractDoc.data();
-      const fileUrl = contractData?.fileUrl;
-
-      if (!fileUrl) {
-        throw new Error("Contract file URL not found");
-      }
-
-      // Download file for context
-      const fileResponse = await fetch(fileUrl);
-      const contentType = fileResponse.headers.get("content-type") || "application/pdf";
-      const arrayBuffer = await fileResponse.arrayBuffer();
-      const base64Data = Buffer.from(arrayBuffer).toString('base64');
-
-      const ai = getGeminiAI();
-
-      const contents: any[] = [];
-      
-      // Add the document as the first user message context
-      contents.push({
-        role: 'user',
-        parts: [
-          { inlineData: { mimeType: contentType, data: base64Data } },
-          { text: "Here is the contract document for our reference." }
-        ]
-      });
-      contents.push({
-        role: 'model',
-        parts: [{ text: "Understood. I have reviewed the document. How can I help you?" }]
-      });
-
-      // Add history
-      const chatHistory = history || [];
-      for (const msg of chatHistory) {
-        contents.push({
-          role: msg.role === 'ai' ? 'model' : 'user',
-          parts: [{ text: msg.content }]
-        });
-      }
-
-      // Add current message
-      contents.push({
-        role: 'user',
-        parts: [{ text: message }]
-      });
-
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents: contents,
-        config: {
-          systemInstruction: `You are a Moroccan Legal AI assistant. You are helping a user understand a specific contract.
-          Use the provided contract document to answer their questions. 
-          If the question is not related to the contract, politely steer them back.
-          Always reference Moroccan law (DOC, Law 31-08, etc.) where applicable.
-          ${isThinking ? 'Take your time to think deeply and provide a very thorough, high-level legal analysis.' : 'Provide FAST, concise, and accurate responses.'}`,
-          thinkingConfig: isThinking ? { thinkingLevel: ThinkingLevel.HIGH } : undefined,
-        }
-      });
-      
-      res.json({ text: response.text });
-    } catch (error: any) {
-      console.error("Fast chat error:", error);
-      res.status(500).json({ 
-        error: error.message || "Failed to get fast AI response",
-        details: "An error occurred while communicating with the AI service."
-      });
-    }
-  });
-
-  app.post("/api/chat", async (req, res) => {
-    try {
-      const { contractId, message, history } = req.body;
-      if (!contractId || !message) {
-        return res.status(400).json({ error: "contractId and message are required" });
-      }
-
       if (!admin.apps.length) {
         throw new Error("Firebase Admin is not initialized.");
       }
@@ -587,29 +398,98 @@ Explain the "Legal Impact" of each change for the user under Moroccan law.
       const contractData = contractDoc.data();
       const contractText = contractData?.text || "";
 
-      const ai = getGeminiAI();
+      const messages: any[] = [
+        { role: "system", content: `You are a Moroccan Legal AI assistant. Use the provided contract text to answer questions. Always reference Moroccan law (DOC, Law 31-08, etc.) where applicable.
+        
+        Contract Context:
+        ${contractText.slice(0, 30000)}` }
+      ];
 
-      const chat = ai.chats.create({
-        model: "gemini-3.1-pro-preview",
-        config: {
-          systemInstruction: `You are a Moroccan Legal AI assistant. You are helping a user understand a specific contract.
-          Use the provided contract text to answer their questions. 
-          If the question is not related to the contract, politely steer them back.
-          Always reference Moroccan law (DOC, Law 31-08, etc.) where applicable.
-          
-          Contract Context:
-          ${contractText.slice(0, 30000)} // Limit context size
-          `,
-        }
-      });
+      // Add history
+      const chatHistory = history || [];
+      for (const msg of chatHistory) {
+        messages.push({
+          role: msg.role === 'ai' ? 'assistant' : 'user',
+          content: msg.content
+        });
+      }
 
-      // Convert history to Gemini format if needed, but for simplicity we'll just send the message
-      // or use the chat history if provided.
-      const response = await chat.sendMessage({ message });
+      // Add current message
+      messages.push({ role: "user", content: message });
+
+      const aiResponse = await callOpenRouter(messages);
       
-      res.json({ text: response.text });
+      res.json({ text: aiResponse });
     } catch (error: any) {
-      console.error("Chat error:", error);
+      console.error("Fast chat error:", error);
+      res.status(500).json({ 
+        error: error.message || "Failed to get fast AI response",
+        details: "An error occurred while communicating with the AI service."
+      });
+    }
+  });
+
+  app.post("/api/analyze-image", async (req, res) => {
+    try {
+      const { image } = req.body;
+      if (!image) {
+        return res.status(400).json({ error: "No image data provided" });
+      }
+
+      const base64Data = image.split(',')[1];
+      const mimeType = image.split(',')[0].split(':')[1].split(';')[0];
+
+      const messages = [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Analyze this document image for legal risks, key clauses, and potential issues. Provide a structured summary." },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${mimeType};base64,${base64Data}`
+              }
+            }
+          ]
+        }
+      ];
+
+      const analysis = await callOpenRouter(messages);
+      res.json({ text: analysis });
+    } catch (error) {
+      console.error("Image analysis error:", error);
+      res.status(500).json({ error: "Failed to analyze image" });
+    }
+  });
+
+  app.post("/api/general-chat", async (req, res) => {
+    try {
+      const { message, history } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "message is required" });
+      }
+
+      const messages: any[] = [
+        { role: "system", content: "You are a helpful and professional legal assistant for MarocLegal, an application that helps users with legal documents in Morocco. Provide accurate, professional, and concise information. If you are unsure, advise the user to consult a qualified legal professional." }
+      ];
+
+      // Add history
+      const chatHistory = history || [];
+      for (const msg of chatHistory) {
+        messages.push({
+          role: msg.role === 'assistant' ? 'assistant' : 'user',
+          content: msg.text
+        });
+      }
+
+      // Add current message
+      messages.push({ role: "user", content: message });
+
+      const aiResponse = await callOpenRouter(messages);
+      
+      res.json({ text: aiResponse });
+    } catch (error: any) {
+      console.error("General chat error:", error);
       res.status(500).json({ 
         error: error.message || "Failed to get AI response",
         details: "An error occurred while communicating with the AI service."

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createUserWithEmailAndPassword, updateProfile, signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
+import { logActivity } from '../utils/activityLogger';
 import SignupPage from '../components/ui/gaming-signup';
 
 export const SignUp: React.FC = () => {
@@ -13,6 +14,14 @@ export const SignUp: React.FC = () => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
+      
+      // Log Activity
+      await logActivity({
+        userId: userCredential.user.uid,
+        type: 'signup',
+        description: 'Nouvelle inscription via email'
+      });
+
       navigate('/dashboard');
     } catch (err: any) {
       console.error('Signup error:', err);
@@ -23,7 +32,17 @@ export const SignUp: React.FC = () => {
   const handleGoogleSignup = async () => {
     setError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      
+      // Log Activity
+      if (result.user) {
+        await logActivity({
+          userId: result.user.uid,
+          type: 'signup',
+          description: 'Nouvelle inscription via Google'
+        });
+      }
+
       navigate('/dashboard');
     } catch (err: any) {
       console.error('Google signup error:', err);

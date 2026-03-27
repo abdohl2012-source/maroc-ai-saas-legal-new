@@ -54,14 +54,15 @@ export const ChatModal: React.FC<ChatModalProps> = ({ isOpen, onClose, contractI
       });
 
       if (!response.ok) {
-        throw new Error('Failed to get AI response');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to get AI response');
       }
 
       const data = await response.json();
       setMessages(prev => [...prev, { role: 'ai', content: data.text }]);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Chat error:', error);
-      setMessages(prev => [...prev, { role: 'ai', content: "I'm sorry, I encountered an error while processing your request. Please try again later." }]);
+      setMessages(prev => [...prev, { role: 'ai', content: `Error: ${error.message || "I encountered an error while processing your request. Please try again later."}` }]);
     } finally {
       setLoading(false);
     }
@@ -207,8 +208,8 @@ export const ChatModal: React.FC<ChatModalProps> = ({ isOpen, onClose, contractI
                 <div className="flex items-center justify-center gap-6 mt-6">
                   <p className="text-[9px] text-gray-800 uppercase tracking-[0.4em] font-black">
                     {mode === 'fast' 
-                      ? 'Gemini 3.1 Flash Lite • Low Latency' 
-                      : 'Gemini 3.1 Pro • Deep Thinking Enabled'}
+                      ? 'AI Assistant • Low Latency' 
+                      : 'AI Assistant • Deep Thinking Enabled'}
                   </p>
                   <div className="sm:hidden flex items-center gap-4">
                     <button 

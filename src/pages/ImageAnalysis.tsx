@@ -53,24 +53,21 @@ export const ImageAnalysis: React.FC = () => {
     if (!image) return;
     setLoading(true);
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const base64Data = image.split(',')[1];
-      
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: [
-          {
-            parts: [
-              { text: "Analyze this document image for legal risks, key clauses, and potential issues. Provide a structured summary." },
-              { inlineData: { mimeType: "image/jpeg", data: base64Data } }
-            ]
-          }
-        ]
+      const response = await fetch('/api/analyze-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image })
       });
 
-      setAnalysis(response.text || "No analysis generated.");
+      if (!response.ok) {
+        throw new Error('Failed to analyze image');
+      }
+
+      const data = await response.json();
+      setAnalysis(data.text || "No analysis generated.");
     } catch (err) {
       console.error("Image analysis error:", err);
+      setAnalysis("An error occurred during analysis. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -123,7 +120,7 @@ export const ImageAnalysis: React.FC = () => {
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-400 mb-1">AI Vision</p>
-              <p className="text-2xl font-bold tracking-tighter text-white">Powered by Gemini</p>
+              <p className="text-2xl font-bold tracking-tighter text-white">Powered by AI Vision</p>
             </div>
           </div>
         </TimelineContent>

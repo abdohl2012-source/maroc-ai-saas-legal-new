@@ -143,6 +143,36 @@
         }
       },
       "required": ["name", "email", "message", "status", "createdAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "A record of an action taken by a user within the app.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who performed the action."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["analysis", "comparison", "deadline", "chat", "profile_update", "login"],
+          "description": "The type of action performed."
+        },
+        "description": {
+          "type": "string",
+          "description": "A human-readable description of the action."
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Additional context about the action (e.g., contractId)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the action occurred."
+        }
+      },
+      "required": ["userId", "type", "description", "createdAt"]
     }
   },
   "firestore": {
@@ -157,6 +187,10 @@
     "/contacts/{contactId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Stores messages sent from the contact form."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Stores a log of user activities for the dashboard."
     }
   }
 }

@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageSquare, X, Send, Bot, Loader2 } from 'lucide-react';
 import { GoogleGenAI, GenerateContentResponse } from '@google/genai';
+import { useAuth } from '../contexts/AuthContext';
+import { logActivity } from '../utils/activityLogger';
 import { cn } from '../utils/cn';
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
@@ -12,6 +14,7 @@ interface Message {
 }
 
 export const ChatAssistant: React.FC = () => {
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', text: 'Hello! I am your MarocLegal AI assistant. How can I help you today?' }
@@ -46,6 +49,16 @@ export const ChatAssistant: React.FC = () => {
 
       const assistantMessage: Message = { role: 'assistant', text: response.text || 'Sorry, I could not generate a response.' };
       setMessages(prev => [...prev, assistantMessage]);
+
+      // Log Activity
+      if (user) {
+        await logActivity({
+          userId: user.uid,
+          type: 'chat',
+          description: `Question posée à l'assistant: ${input.substring(0, 50)}${input.length > 50 ? '...' : ''}`,
+          metadata: { messageLength: input.length }
+        });
+      }
     } catch (error) {
       console.error('Chat error:', error);
       setMessages(prev => [...prev, { role: 'assistant', text: 'Sorry, an error occurred while processing your request.' }]);

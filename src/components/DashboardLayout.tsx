@@ -18,6 +18,7 @@ import { motion } from "framer-motion";
 import { cn } from "../utils/cn";
 import { useAuth } from "../contexts/AuthContext";
 import { ChatAssistant } from "./ChatAssistant";
+import { Logo, LogoIcon } from "./Logo";
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -154,34 +155,5 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </div>
       <ChatAssistant />
     </div>
-  );
-}
-
-export const Logo = () => {
-  return (
-    <Link
-      to="/"
-      className="font-normal flex space-x-2 items-center text-sm text-white py-1 relative z-20"
-    >
-      <div className="h-5 w-6 bg-[#d4af37] rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
-      <motion.span
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="font-bold tracking-tighter text-lg whitespace-pre text-white"
-      >
-        MarocLegal AI
-      </motion.span>
-    </Link>
-  );
-};
-
-export const LogoIcon = () => {
-  return (
-    <Link
-      to="/"
-      className="font-normal flex space-x-2 items-center text-sm text-white py-1 relative z-20"
-    >
-      <div className="h-5 w-6 bg-[#d4af37] rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
-    </Link>
   );
 }

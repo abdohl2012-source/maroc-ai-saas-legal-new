@@ -18,6 +18,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { cn } from '../utils/cn';
+import { logActivity } from '../utils/activityLogger';
 import { Sparkles as SparklesComp } from '../components/ui/sparkles';
 import { TimelineContent } from '../components/ui/timeline-animation';
 import { VerticalCutReveal } from '../components/ui/vertical-cut-reveal';
@@ -65,6 +66,17 @@ export const Comparison: React.FC = () => {
       });
       const data = await response.json();
       setComparison(data.comparison);
+
+      // Log Activity
+      await logActivity({
+        userId: user.uid,
+        type: 'comparison',
+        description: `Comparaison effectuée entre: ${selectedA.fileName} et ${selectedB.fileName}`,
+        metadata: { 
+          contractId1: selectedA.id,
+          contractId2: selectedB.id
+        }
+      });
     } catch (err) {
       console.error("Comparison error:", err);
     } finally {

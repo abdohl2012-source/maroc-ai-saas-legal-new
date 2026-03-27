@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
-import { collection, query, where, orderBy, onSnapshot, doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, orderBy, onSnapshot, doc, deleteDoc, writeBatch, limit } from 'firebase/firestore';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   FileText, 
@@ -45,6 +45,7 @@ export const Dashboard: React.FC = () => {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [contracts, setContracts] = useState<any[]>([]);
+  const [activities, setActivities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'completed' | 'processing' | 'failed'>('all');
@@ -70,20 +71,40 @@ export const Dashboard: React.FC = () => {
       orderBy('createdAt', 'desc')
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribeContracts = onSnapshot(q, (snapshot) => {
       const docs = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       }));
       setContracts(docs);
-      setLoading(false);
     }, (error) => {
       console.error("Error fetching contracts:", error);
-      setLoading(false);
       handleFirestoreError(error, OperationType.LIST, 'contracts', { uid: user.uid, email: user.email });
     });
 
-    return () => unsubscribe();
+    const activitiesQuery = query(
+      collection(db, 'activities'),
+      where('userId', '==', user.uid),
+      orderBy('createdAt', 'desc'),
+      limit(10)
+    );
+
+    const unsubscribeActivities = onSnapshot(activitiesQuery, (snapshot) => {
+      const docs = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setActivities(docs);
+      setLoading(false);
+    }, (error) => {
+      console.error("Error fetching activities:", error);
+      handleFirestoreError(error, OperationType.LIST, 'activities', { uid: user.uid, email: user.email });
+    });
+
+    return () => {
+      unsubscribeContracts();
+      unsubscribeActivities();
+    };
   }, [user]);
 
   const filteredContracts = useMemo(() => {
@@ -123,8 +144,8 @@ export const Dashboard: React.FC = () => {
 
   const stats = [
     { label: 'Total Analysé', value: profile?.contractsCount || 0, icon: FileText, color: 'text-blue-400' },
+    { label: 'Actions Totales', value: activities.length, icon: Zap, color: 'text-purple-400' },
     { label: 'Risque Élevé', value: contracts.filter(c => (c.analysis?.risk_score || 0) >= 7).length, icon: ShieldCheck, color: 'text-red-400' },
-    { label: 'Récent', value: contracts.length, icon: History, color: 'text-[#d4af37]' },
   ];
 
   if (loading) {
@@ -322,6 +343,35 @@ export const Dashboard: React.FC = () => {
             <TimelineContent
               as="div"
               animationNum={6}
+              timelineRef={pageRef}
+              customVariants={revealVariants}
+              className="bg-gradient-to-br from-[#00264d] to-[#001a33] border border-[#d4af37]/30 p-6 rounded-2xl"
+            >
+              <h3 className="text-lg font-serif font-medium text-white mb-4 flex items-center gap-2">
+                <History className="w-5 h-5 text-[#d4af37]" />
+                Activités Récentes
+              </h3>
+              <div className="space-y-4">
+                {activities.length === 0 ? (
+                  <p className="text-gray-500 text-sm">Aucune activité récente.</p>
+                ) : (
+                  activities.map((activity) => (
+                    <div key={activity.id} className="flex items-start gap-3 border-l-2 border-[#d4af37]/30 pl-4 py-1">
+                      <div className="flex-1">
+                        <p className="text-white text-sm font-medium">{activity.description}</p>
+                        <p className="text-gray-500 text-[10px] uppercase tracking-wider">
+                          {activity.createdAt?.toDate ? format(activity.createdAt.toDate(), 'HH:mm', { locale: fr }) : 'Maintenant'}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TimelineContent>
+
+            <TimelineContent
+              as="div"
+              animationNum={7}
               timelineRef={pageRef}
               customVariants={revealVariants}
               className="bg-gradient-to-br from-[#00264d] to-[#001a33] border border-[#d4af37]/30 p-6 rounded-2xl"
