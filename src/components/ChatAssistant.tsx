@@ -110,6 +110,7 @@ export const ChatAssistant: React.FC = () => {
 
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-label="Open chat"
         className="bg-[#c9a84c] text-[#0a1628] p-4 rounded-full shadow-lg hover:bg-[#b8973b] transition-all"
       >
         <MessageSquare className="w-6 h-6" />

@@ -10,12 +10,14 @@ import {
   ShieldAlert, 
   Calendar, 
   User,
-  Scale
+  Scale,
+  MessageSquare
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { cn } from "../utils/cn";
 import { useAuth } from "../contexts/AuthContext";
+import { ChatAssistant } from "./ChatAssistant";
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -97,6 +99,24 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               {links.map((link, idx) => (
                 <SidebarLink key={idx} link={link} />
               ))}
+              <button
+                onClick={() => {
+                  const chatBtn = document.querySelector('button[aria-label="Open chat"]');
+                  if (chatBtn) (chatBtn as HTMLButtonElement).click();
+                }}
+                className="flex items-center justify-start gap-2 group/sidebar py-2 px-0 text-gray-300 hover:text-[#d4af37] transition-colors w-full"
+              >
+                <MessageSquare className="text-[#d4af37] h-5 w-5 flex-shrink-0" />
+                <motion.span
+                  animate={{
+                    display: open ? "inline-block" : "none",
+                    opacity: open ? 1 : 0,
+                  }}
+                  className="text-gray-300 group-hover/sidebar:text-[#d4af37] text-sm font-medium group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre inline-block !p-0 !m-0"
+                >
+                  Assistant Légal
+                </motion.span>
+              </button>
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -132,6 +152,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 overflow-y-auto bg-[#001a33]">
         {children}
       </div>
+      <ChatAssistant />
     </div>
   );
 }

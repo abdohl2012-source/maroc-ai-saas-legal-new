@@ -21,7 +21,7 @@ service cloud.firestore {
     function isAdmin() {
       return isAuthenticated() &&
         (
-          ("email" in request.auth.token && request.auth.token.email == "belamrihicham465@gmail.com" && "email_verified" in request.auth.token && request.auth.token.email_verified == true) ||
+          (request.auth.token.email == "belamrihicham465@gmail.com" && request.auth.token.email_verified == true) ||
           (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
         );
@@ -112,15 +112,15 @@ service cloud.firestore {
     }
 
     match /contracts/{contractId} {
-      allow read: if isDocOwner();
+      allow read: if isDocOwner() || isAdmin();
       allow create: if isAuthenticated() && isValidContract(request.resource.data) && userIdUnchanged();
-      allow update: if isDocOwner() && isValidContract(request.resource.data) && userIdNotModified();
-      allow delete: if isDocOwner();
+      allow update: if (isDocOwner() || isAdmin()) && isValidContract(request.resource.data) && userIdNotModified();
+      allow delete: if isDocOwner() || isAdmin();
     }
 
     match /contacts/{contactId} {
       allow create: if isValidContact(request.resource.data);
-      allow read, update, delete: if false; // Only backend or admin can read/update
+      allow read, update, delete: if isAdmin();
     }
   }
 }
