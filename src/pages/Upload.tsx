@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { db, storage } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL, uploadBytesResumable } from 'firebase/storage';
 import { UploadCloud, FileText, X, Loader2, AlertCircle, ShieldCheck, CheckSquare, Square, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PDFDocument } from 'pdf-lib';
@@ -168,7 +168,25 @@ export const Upload: React.FC = () => {
 
       // 1. Upload to Firebase Storage
       const storageRef = ref(storage, `contracts/${user.uid}/${Date.now()}_${fileToUpload.name}`);
-      await uploadBytes(storageRef, fileToUpload);
+      
+      const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+      
+      await new Promise((resolve, reject) => {
+        uploadTask.on('state_changed', 
+          (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            console.log('Upload is ' + progress + '% done');
+          }, 
+          (error) => {
+            console.error('Upload error details:', error);
+            reject(error);
+          }, 
+          () => {
+            resolve(null);
+          }
+        );
+      });
+
       const fileUrl = await getDownloadURL(storageRef);
 
       // 2. Create Firestore Document
