@@ -20,21 +20,6 @@ export const Results: React.FC = () => {
 
   return (
     <div className="min-h-screen mx-auto relative bg-[#001a33] overflow-x-hidden w-full" ref={pageRef}>
-      <TimelineContent
-        animationNum={4}
-        timelineRef={pageRef}
-        customVariants={revealVariants}
-        className="absolute top-0 h-96 w-screen overflow-hidden [mask-image:radial-gradient(50%_50%,white,transparent)] "
-      >
-        <div className="absolute bottom-0 left-0 right-0 top-0 bg-[linear-gradient(to_right,#d4af3710_1px,transparent_1px),linear-gradient(to_bottom,#d4af3710_1px,transparent_1px)] bg-[size:70px_80px] "></div>
-        <SparklesComp
-          density={1800}
-          speed={1}
-          color="#d4af37"
-          className="absolute inset-x-0 bottom-0 h-full w-full [mask-image:radial-gradient(50%_50%,white,transparent_85%)]"
-        />
-      </TimelineContent>
-
       <div className="relative z-50 pt-32 pb-12 max-w-5xl mx-auto px-4">
         <div className="text-center mb-16">
           <h1 className="text-4xl font-serif font-medium text-white mb-4">

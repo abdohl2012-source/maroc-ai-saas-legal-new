@@ -180,21 +180,6 @@ export default function PricingSection6() {
       className="min-h-screen mx-auto relative bg-[#001a33] overflow-x-hidden"
       ref={pricingRef}
     >
-      <TimelineContent
-        animationNum={4}
-        timelineRef={pricingRef}
-        customVariants={revealVariants}
-        className="absolute top-0 h-96 w-screen overflow-hidden [mask-image:radial-gradient(50%_50%,white,transparent)] "
-      >
-        <div className="absolute bottom-0 left-0 right-0 top-0 bg-[linear-gradient(to_right,#d4af3710_1px,transparent_1px),linear-gradient(to_bottom,#d4af3710_1px,transparent_1px)] bg-[size:70px_80px] "></div>
-        <SparklesComp
-          density={1800}
-          speed={1}
-          color="#d4af37"
-          className="absolute inset-x-0 bottom-0 h-full w-full [mask-image:radial-gradient(50%_50%,white,transparent_85%)]"
-        />
-      </TimelineContent>
-
       <article className="text-center mb-6 pt-32 max-w-3xl mx-auto space-y-2 relative z-50">
         <h2 className="text-4xl font-serif font-medium text-white">
           <VerticalCutReveal
