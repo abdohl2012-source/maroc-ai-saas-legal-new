@@ -15,7 +15,10 @@ service cloud.firestore {
     }
 
     function isDocOwner() {
-      return isAuthenticated() && request.auth.uid == resource.data.userId;
+      return isAuthenticated() && (
+        (resource != null && (('userId' in resource.data && request.auth.uid == resource.data.userId) || ('uid' in resource.data && request.auth.uid == resource.data.uid))) ||
+        (request.resource != null && (('userId' in request.resource.data && request.auth.uid == request.resource.data.userId) || ('uid' in request.resource.data && request.auth.uid == request.resource.data.uid)))
+      );
     }
 
     function isAdmin() {
@@ -78,12 +81,13 @@ service cloud.firestore {
     }
 
     function isValidContract(data) {
-      return hasOnlyAllowedFields(['userId', 'fileName', 'fileUrl', 'status', 'analysis', 'createdAt']) &&
+      return hasOnlyAllowedFields(['userId', 'fileName', 'fileUrl', 'status', 'analysis', 'createdAt', 'selectedPages']) &&
              data.userId is string && data.userId.size() > 0 && data.userId.size() < 128 &&
              data.fileName is string && data.fileName.size() > 0 && data.fileName.size() < 256 &&
              data.fileUrl is string && data.fileUrl.size() > 0 && data.fileUrl.size() < 1024 &&
              data.status in ['processing', 'completed', 'failed'] &&
              (!('analysis' in data) || data.analysis is map) &&
+             (!('selectedPages' in data) || data.selectedPages == null || data.selectedPages is list) &&
              data.createdAt is timestamp;
     }
 

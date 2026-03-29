@@ -212,7 +212,8 @@ export const Analysis: React.FC = () => {
   }
 
   const analysis = contract.analysis;
-  const riskScore = analysis?.scores?.risk_score || analysis?.risk_score || 0;
+  const rawRiskScore = analysis?.scores?.risk_score || analysis?.risk_score || 0;
+  const riskScore = rawRiskScore > 10 ? Math.round(rawRiskScore / 10) : rawRiskScore;
   const complianceScore = analysis?.scores?.compliance_score || 0;
   const leverageScore = analysis?.scores?.negotiation_leverage || 0;
 
@@ -329,7 +330,7 @@ export const Analysis: React.FC = () => {
                     </div>
                     
                     <p className="text-sm text-gray-300 leading-relaxed print:text-gray-700">
-                      {analysis.risk_justification}
+                      {analysis.risk_rationale || analysis.risk_justification}
                     </p>
 
                     <div className="grid grid-cols-2 gap-4 w-full mt-8 pt-8 border-t border-[#d4af37]/10">
@@ -402,8 +403,13 @@ export const Analysis: React.FC = () => {
                     <BookOpen className="w-5 h-5 text-[#d4af37]" />
                     Executive Summary
                   </h3>
+                  {analysis.executive_summary && (
+                    <p className="text-sm text-gray-300 leading-relaxed mb-6 italic border-l-2 border-[#d4af37]/30 pl-4">
+                      {analysis.executive_summary}
+                    </p>
+                  )}
                   <ul className="space-y-4">
-                    {analysis.summary?.map((point: string, i: number) => (
+                    {(analysis.summary || []).map((point: string, i: number) => (
                       <li key={i} className="flex items-start gap-3 text-gray-300 text-sm leading-relaxed print:text-black">
                         <div className="w-1.5 h-1.5 rounded-full bg-[#d4af37] shrink-0 mt-2"></div>
                         {point}
@@ -411,6 +417,23 @@ export const Analysis: React.FC = () => {
                     ))}
                   </ul>
                 </div>
+
+                {(analysis.strategic_recommendations || analysis.recommendations) && (
+                  <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
+                    <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
+                      <Zap className="w-5 h-5 text-[#d4af37]" />
+                      Strategic Recommendations
+                    </h3>
+                    <ul className="space-y-4">
+                      {(analysis.strategic_recommendations || analysis.recommendations || []).map((rec: string, i: number) => (
+                        <li key={i} className="flex items-start gap-3 text-gray-300 text-sm leading-relaxed print:text-black">
+                          <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-1" />
+                          {rec}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {analysis.key_clauses && analysis.key_clauses.length > 0 && (
                   <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
@@ -424,6 +447,29 @@ export const Analysis: React.FC = () => {
                           <h4 className="text-sm font-bold text-white mb-3">{clause.title}</h4>
                           <p className="text-xs text-gray-300 leading-relaxed mb-4 line-clamp-3 italic">"{clause.content}"</p>
                           <div className="text-[10px] font-bold text-[#d4af37] uppercase tracking-wider bg-[#d4af37]/10 px-2 py-1 rounded inline-block border border-[#d4af37]/30">{clause.importance}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {analysis.missing_clauses && analysis.missing_clauses.length > 0 && (
+                  <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
+                    <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
+                      <ShieldAlert className="w-5 h-5 text-red-500" />
+                      Missing Essential Clauses
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {analysis.missing_clauses.map((clause: any, i: number) => (
+                        <div key={i} className="p-4 bg-red-500/5 rounded-xl border border-red-500/20">
+                          {typeof clause === 'string' ? (
+                            <p className="text-sm text-gray-300">{clause}</p>
+                          ) : (
+                            <>
+                              <h4 className="text-sm font-bold text-white mb-1">{clause.title}</h4>
+                              <p className="text-xs text-gray-400">{clause.description}</p>
+                            </>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -459,11 +505,11 @@ export const Analysis: React.FC = () => {
                         <div className="flex items-center justify-between mb-6">
                           <div className={cn(
                             "px-3 py-1 rounded text-[10px] font-bold uppercase tracking-wider border",
-                            clause.severity === 'danger' ? 'bg-red-500/10 text-red-500 border-red-500/30' : 
-                            clause.severity === 'warning' ? 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30' : 
+                            (clause.severity === 'danger' || clause.severity === 'High') ? 'bg-red-500/10 text-red-500 border-red-500/30' : 
+                            (clause.severity === 'warning' || clause.severity === 'Medium') ? 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30' : 
                             'bg-blue-500/10 text-blue-500 border-blue-500/30'
                           )}>
-                            {clause.severity === 'danger' ? 'Critical Risk' : clause.severity === 'warning' ? 'Warning' : 'Observation'}
+                            {(clause.severity === 'danger' || clause.severity === 'High') ? 'Critical Risk' : (clause.severity === 'warning' || clause.severity === 'Medium') ? 'Warning' : 'Observation'}
                           </div>
                           <span className="text-gray-500 font-bold text-xs">#{i + 1}</span>
                         </div>
@@ -481,7 +527,7 @@ export const Analysis: React.FC = () => {
                               Risk Description
                             </h4>
                             <p className="text-sm text-gray-300 leading-relaxed print:text-black">
-                              {clause.risk_description}
+                              {clause.issue || clause.risk_description}
                             </p>
                           </div>
                           <div className="space-y-3">
@@ -501,7 +547,7 @@ export const Analysis: React.FC = () => {
                           <div className="flex items-center justify-between">
                             <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Mitigation Suggestion</h4>
                             <button 
-                              onClick={() => generateRedline(i, clause.clause_text, clause.risk_description)}
+                              onClick={() => generateRedline(i, clause.clause_text, clause.issue || clause.risk_description)}
                               disabled={redlining[i]?.loading}
                               className="text-xs font-bold text-[#d4af37] hover:opacity-80 flex items-center gap-2 transition-colors disabled:opacity-50"
                             >
@@ -509,7 +555,7 @@ export const Analysis: React.FC = () => {
                               {redlining[i]?.loading ? 'Generating...' : 'Generate Redline'}
                             </button>
                           </div>
-                          <p className="text-sm text-white leading-relaxed font-medium">{clause.mitigation_suggestion}</p>
+                          <p className="text-sm text-white leading-relaxed font-medium">{clause.remedy || clause.mitigation_suggestion}</p>
                           
                           {redlining[i]?.text && (
                             <motion.div 

@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Send, Bot, User, Loader2, MessageSquare, Zap, Brain } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { cn } from '../utils/cn';
 
 interface Message {
@@ -17,7 +19,7 @@ interface ChatModalProps {
 
 export const ChatModal: React.FC<ChatModalProps> = ({ isOpen, onClose, contractId, contractName }) => {
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'ai', content: `Hello! I've analyzed "${contractName}". How can I help you understand it better?` }
+    { role: 'ai', content: `Hello! I am your **MarocLegal AI Assistant**. I've analyzed "${contractName}". How can I help you understand its legal implications today?` }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -143,12 +145,14 @@ export const ChatModal: React.FC<ChatModalProps> = ({ isOpen, onClose, contractI
                       {msg.role === 'user' ? <User className="w-6 h-6" /> : <Bot className="w-6 h-6 opacity-20" />}
                     </div>
                     <div className={cn(
-                      "p-6 rounded-[2rem] text-sm leading-relaxed font-medium",
+                      "p-6 rounded-[2rem] text-sm leading-relaxed font-medium markdown-content",
                       msg.role === 'user' 
                         ? "bg-white text-black rounded-tr-none shadow-2xl shadow-white/5" 
                         : "bg-white/[0.02] text-gray-700 border border-white/5 rounded-tl-none"
                     )}>
-                      {msg.content}
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {msg.content}
+                      </ReactMarkdown>
                     </div>
                   </div>
                 ))}

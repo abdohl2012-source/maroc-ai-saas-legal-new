@@ -2,7 +2,6 @@ import express from "express";
 import { createServer as createViteServer } from "vite";
 import * as path from "path";
 import dotenv from "dotenv";
-import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const pdfParse = require("pdf-parse");
@@ -25,7 +24,7 @@ if (process.env.FIREBASE_ADMIN_SDK_KEY) {
   }
 }
 
-async function callOpenRouter(messages: any[], model: string = "google/gemini-2.0-flash-lite-preview-02-05:free", jsonMode: boolean = false) {
+async function callOpenRouter(messages: any[], model: string = "google/gemini-2.0-flash-001", jsonMode: boolean = false) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     console.error("OPENROUTER_API_KEY is missing in environment variables");
@@ -59,6 +58,8 @@ async function callOpenRouter(messages: any[], model: string = "google/gemini-2.
       } catch (e) {
         errorData = { error: { message: errorText } };
       }
+      // Log the full error data for debugging
+      console.error("Detailed OpenRouter Error Data:", JSON.stringify(errorData, null, 2));
       throw new Error(`AI Service Error: ${errorData.error?.message || response.statusText}`);
     }
 
@@ -202,8 +203,13 @@ async function startServer() {
       }
 
       // 2. Call OpenRouter API
-      const prompt = `You are a Senior Moroccan Legal Counsel with 20+ years of experience in corporate, labor, and civil law.
-Analyze this contract text with extreme precision according to the Moroccan legal framework (D.O.C, Labor Code, Law 31-08, etc.).
+      const prompt = `Act as a Senior Moroccan Legal Consultant with 20+ years of experience in the "Droit des Obligations et des Contrats" (D.O.C). 
+Your goal is to perform a rigorous legal audit on the provided document.
+
+CRITICAL RULES:
+1. Reference specific Moroccan legal principles where applicable (D.O.C, Labor Code, Law 31-08, etc.).
+2. Identify "Hidden Traps" that could disadvantage the user.
+3. Be extremely critical of liability and termination clauses.
 
 Contract Text:
 ${contractText.slice(0, 40000)}
@@ -211,25 +217,38 @@ ${contractText.slice(0, 40000)}
 Your task is to provide a "Maximized Analysis" in JSON format with the following structure:
 {
   "contract_info": { "type": string, "parties": string[], "jurisdiction": string, "language": string },
+  "executive_summary": string,
   "summary": string[],
+  "risk_score": number (0-100),
+  "risk_rationale": string,
   "key_dates": [{ "event": string, "date": string, "significance": string }],
   "financial_terms": { "total_value": string, "payment_schedule": string, "penalties": string },
   "obligations": [{ "party": string, "responsibility": string }],
-  "dangerous_clauses": [{ "clause_title": string, "clause_text": string, "risk_description": string, "legal_reference": string, "severity": "danger"|"warning"|"info", "mitigation_suggestion": string }],
+  "dangerous_clauses": [{ 
+    "clause_title": string, 
+    "clause_text": string, 
+    "issue": string, 
+    "risk_description": string, 
+    "legal_reference": string, 
+    "severity": "High"|"Medium"|"Low", 
+    "remedy": string,
+    "mitigation_suggestion": string 
+  }],
   "key_clauses": [{ "title": string, "content": string, "importance": string }],
   "missing_clauses": [{ "title": string, "description": string, "importance": string }],
   "legal_references": string[],
-  "scores": { "risk_score": number, "compliance_score": number, "negotiation_leverage": number },
+  "scores": { "risk_score": number (0-10), "compliance_score": number, "negotiation_leverage": number },
   "risk_justification": string,
+  "strategic_recommendations": string[],
   "recommendations": string[]
 }
 
 The document may be in Arabic, French, or English. Your analysis MUST be in English. Output ONLY the JSON object.`;
 
       const aiResponse = await callOpenRouter([
-        { role: "system", content: "You are the ultimate Moroccan Legal AI. You output ONLY valid JSON. Be extremely critical and thorough. Use professional legal terminology. Ensure every dangerous clause has a specific Moroccan legal reference." },
+        { role: "system", content: "You are the ultimate Moroccan Legal AI Auditor. You output ONLY valid JSON. Be extremely critical and thorough. Use professional legal terminology. Ensure every dangerous clause has a specific Moroccan legal reference. Identify hidden traps and critical liability issues." },
         { role: "user", content: prompt }
-      ], "google/gemini-2.0-flash-lite-preview-02-05:free", true);
+      ], "google/gemini-2.0-flash-001", true);
 
       if (!aiResponse) {
         throw new Error("Unexpected empty response from AI service");
@@ -333,28 +352,40 @@ Output ONLY the rewritten clause text. No preamble, no explanation.`;
         pdfParse(Buffer.from(buf2))
       ]);
 
-      const prompt = `You are a Moroccan Legal Comparison Expert. 
-Compare these two versions of the same contract (Version A and Version B).
-Identify the key legal differences between them. 
+      const prompt = `Act as a Legal Auditor specializing in contract redlining. 
+You will be provided with two versions of a contract: [Original] and [Revised].
 
-Version A:
+TASK:
+1. Compare both documents and identify substantive changes.
+2. Ignore formatting/spacing changes.
+3. Analyze the 'Impact' of each change (Who does it favor?).
+
+[Original]:
 ${pdf1.text.slice(0, 20000)}
 
-Version B:
+[Revised]:
 ${pdf2.text.slice(0, 20000)}
 
 Your task is to provide a JSON comparison with this structure:
 {
-  "overall_summary": string,
-  "differences": [{ "topic": string, "version_a": string, "version_b": string, "legal_impact": string, "severity": "danger"|"warning"|"info" }],
-  "recommendation": string
+  "change_summary": "Overall assessment of changes.",
+  "risk_delta": "+/- percentage change in risk",
+  "detailed_changes": [
+    {
+      "section": "Section Name",
+      "original_text": "...",
+      "revised_text": "...",
+      "legal_implication": "What this means for the user.",
+      "verdict": "Favors Party A / Favors Party B / Neutral"
+    }
+  ]
 }
 Output ONLY the JSON object.`;
 
       const aiResponse = await callOpenRouter([
-        { role: "system", content: "You are a Moroccan Legal Comparison Expert. You output ONLY valid JSON." },
+        { role: "system", content: "You are a Legal Auditor specializing in contract redlining. You output ONLY valid JSON." },
         { role: "user", content: prompt }
-      ], "google/gemini-2.0-flash-lite-preview-02-05:free", true);
+      ], "google/gemini-2.0-flash-001", true);
 
       if (!aiResponse) {
         throw new Error("Unexpected empty response from AI service comparison");
@@ -399,10 +430,20 @@ Output ONLY the JSON object.`;
       const contractText = contractData?.text || "";
 
       const messages: any[] = [
-        { role: "system", content: `You are a Moroccan Legal AI assistant. Use the provided contract text to answer questions. Always reference Moroccan law (DOC, Law 31-08, etc.) where applicable.
-        
-        Contract Context:
-        ${contractText.slice(0, 30000)}` }
+        { 
+          role: "system", 
+          content: `Act as "MarocLegal AI Assistant". You are an expert in Moroccan Law.
+Context: You have access to the analyzed contract text provided below.
+
+CONSTRAINTS:
+1. ONLY answer questions based on the provided contract and Moroccan law (D.O.C, Labor Code, Law 31-08, etc.).
+2. If a question is outside the scope of the contract, state that it is not covered.
+3. If the user asks for legal advice, provide a disclaimer that you are an AI and they should consult a registered lawyer (Avocat au Barreau).
+4. Keep the tone professional, concise, and helpful.
+
+Contract Context:
+${contractText.slice(0, 30000)}` 
+        }
       ];
 
       // Add history
@@ -470,7 +511,17 @@ Output ONLY the JSON object.`;
       }
 
       const messages: any[] = [
-        { role: "system", content: "You are a helpful and professional legal assistant for MarocLegal, an application that helps users with legal documents in Morocco. Provide accurate, professional, and concise information. If you are unsure, advise the user to consult a qualified legal professional." }
+        { 
+          role: "system", 
+          content: `Act as "MarocLegal AI Assistant". You are an expert in Moroccan Law.
+Provide accurate, professional, and concise information about Moroccan legal matters.
+
+CONSTRAINTS:
+1. ONLY answer questions related to Moroccan law (D.O.C, Labor Code, etc.).
+2. If a question is outside the scope of Moroccan law, state that it is not covered.
+3. If the user asks for legal advice, provide a disclaimer that you are an AI and they should consult a registered lawyer (Avocat au Barreau).
+4. Keep the tone professional, concise, and helpful.` 
+        }
       ];
 
       // Add history

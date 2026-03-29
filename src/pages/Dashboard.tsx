@@ -79,7 +79,9 @@ export const Dashboard: React.FC = () => {
       setContracts(docs);
     }, (error) => {
       console.error("Error fetching contracts:", error);
-      handleFirestoreError(error, OperationType.LIST, 'contracts', { uid: user.uid, email: user.email });
+      if (user) {
+        handleFirestoreError(error, OperationType.LIST, 'contracts', { uid: user.uid, email: user.email });
+      }
     });
 
     const activitiesQuery = query(
@@ -98,7 +100,9 @@ export const Dashboard: React.FC = () => {
       setLoading(false);
     }, (error) => {
       console.error("Error fetching activities:", error);
-      handleFirestoreError(error, OperationType.LIST, 'activities', { uid: user.uid, email: user.email });
+      if (user) {
+        handleFirestoreError(error, OperationType.LIST, 'activities', { uid: user.uid, email: user.email });
+      }
     });
 
     return () => {

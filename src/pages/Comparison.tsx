@@ -234,11 +234,21 @@ export const Comparison: React.FC = () => {
           >
             {/* Summary */}
             <div className="bg-[#00264d] border border-[#d4af37]/30 rounded-3xl p-12 shadow-[0px_-13px_300px_0px_#d4af3710]">
-              <h2 className="text-[10px] font-black text-[#d4af37] uppercase tracking-[0.4em] mb-10 flex items-center gap-4">
-                <Zap className="w-4 h-4" /> Executive Summary
-              </h2>
+              <div className="flex items-center justify-between mb-10">
+                <h2 className="text-[10px] font-black text-[#d4af37] uppercase tracking-[0.4em] flex items-center gap-4">
+                  <Zap className="w-4 h-4" /> Executive Summary
+                </h2>
+                {comparison.risk_delta && (
+                  <div className={cn(
+                    "px-4 py-2 rounded-xl text-xs font-bold border",
+                    comparison.risk_delta.includes('+') ? "bg-red-500/10 text-red-500 border-red-500/30" : "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
+                  )}>
+                    Risk Delta: {comparison.risk_delta}
+                  </div>
+                )}
+              </div>
               <p className="text-gray-300 leading-relaxed text-2xl font-medium tracking-tight font-serif">
-                {comparison.overall_summary}
+                {comparison.change_summary}
               </p>
             </div>
 
@@ -246,32 +256,32 @@ export const Comparison: React.FC = () => {
             <div className="space-y-10">
               <h3 className="text-[10px] font-black text-[#d4af37] uppercase tracking-[0.4em] px-4">Detailed Legal Shifts</h3>
               <div className="grid grid-cols-1 gap-10">
-                {comparison.differences.map((diff: any, i: number) => (
+                {comparison.detailed_changes?.map((diff: any, i: number) => (
                   <div key={i} className="bg-[#00264d] border border-[#d4af37]/30 rounded-3xl overflow-hidden shadow-[0px_-13px_300px_0px_#d4af3710]">
                     <div className="p-10 border-b border-white/5 flex items-center justify-between bg-white/[0.01]">
-                      <h4 className="font-bold text-2xl tracking-tight text-white font-serif">{diff.topic}</h4>
+                      <h4 className="font-bold text-2xl tracking-tight text-white font-serif">{diff.section}</h4>
                       <div className={cn(
                         "px-5 py-2 rounded-full text-[9px] font-black uppercase tracking-[0.3em] shadow-lg border",
-                        diff.severity === 'danger' ? 'bg-red-500/10 text-red-500 border-red-500/30' : 
-                        diff.severity === 'warning' ? 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30' : 
-                        'bg-blue-500/10 text-blue-500 border-blue-500/30'
+                        diff.verdict?.includes('Favors Party A') ? 'bg-blue-500/10 text-blue-500 border-blue-500/30' : 
+                        diff.verdict?.includes('Favors Party B') ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' : 
+                        'bg-gray-500/10 text-gray-500 border-gray-500/30'
                       )}>
-                        {diff.severity}
+                        {diff.verdict}
                       </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2">
                       <div className="p-10 border-r border-white/5 bg-white/[0.02]">
-                        <p className="text-[9px] font-black text-[#d4af37] uppercase tracking-[0.3em] mb-6">Version A</p>
-                        <p className="text-lg text-gray-400 italic font-serif leading-relaxed">"{diff.version_a}"</p>
+                        <p className="text-[9px] font-black text-[#d4af37] uppercase tracking-[0.3em] mb-6">Original Text</p>
+                        <p className="text-lg text-gray-400 italic font-serif leading-relaxed">"{diff.original_text}"</p>
                       </div>
                       <div className="p-10 bg-white/[0.03]">
-                        <p className="text-[9px] font-black text-[#d4af37] uppercase tracking-[0.3em] mb-6">Version B</p>
-                        <p className="text-lg text-gray-400 italic font-serif leading-relaxed">"{diff.version_b}"</p>
+                        <p className="text-[9px] font-black text-[#d4af37] uppercase tracking-[0.3em] mb-6">Revised Text</p>
+                        <p className="text-lg text-gray-400 italic font-serif leading-relaxed">"{diff.revised_text}"</p>
                       </div>
                     </div>
                     <div className="p-10 bg-[#d4af37]/5 border-t border-white/5">
-                      <p className="text-[9px] font-black text-[#d4af37] uppercase tracking-[0.3em] mb-4">Legal Impact</p>
-                      <p className="text-xl text-white font-bold leading-relaxed tracking-tight">{diff.legal_impact}</p>
+                      <p className="text-[9px] font-black text-[#d4af37] uppercase tracking-[0.3em] mb-4">Legal Implication</p>
+                      <p className="text-xl text-white font-bold leading-relaxed tracking-tight">{diff.legal_implication}</p>
                     </div>
                   </div>
                 ))}
@@ -279,14 +289,16 @@ export const Comparison: React.FC = () => {
             </div>
 
             {/* Final Recommendation */}
-            <div className="bg-gradient-to-t from-[#d4af37]/10 to-transparent border border-[#d4af37]/30 rounded-[3rem] p-12 shadow-2xl">
-              <h2 className="text-[10px] font-black text-[#d4af37] uppercase tracking-[0.4em] mb-10 flex items-center gap-4">
-                <CheckCircle className="w-4 h-4" /> Strategic Recommendation
-              </h2>
-              <p className="text-white leading-relaxed text-2xl font-bold tracking-tight font-serif">
-                {comparison.recommendation}
-              </p>
-            </div>
+            {comparison.recommendation && (
+              <div className="bg-gradient-to-t from-[#d4af37]/10 to-transparent border border-[#d4af37]/30 rounded-[3rem] p-12 shadow-2xl">
+                <h2 className="text-[10px] font-black text-[#d4af37] uppercase tracking-[0.4em] mb-10 flex items-center gap-4">
+                  <CheckCircle className="w-4 h-4" /> Strategic Recommendation
+                </h2>
+                <p className="text-white leading-relaxed text-2xl font-bold tracking-tight font-serif">
+                  {comparison.recommendation}
+                </p>
+              </div>
+            )}
           </motion.div>
         )}
       </div>

@@ -1,12 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageSquare, X, Send, Bot, Loader2 } from 'lucide-react';
-import { GoogleGenAI, GenerateContentResponse } from '@google/genai';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useAuth } from '../contexts/AuthContext';
 import { logActivity } from '../utils/activityLogger';
 import { cn } from '../utils/cn';
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
 interface Message {
   role: 'user' | 'assistant';
@@ -38,16 +37,22 @@ export const ChatAssistant: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Using gemini-3-flash-preview for general tasks
-      const response: GenerateContentResponse = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: input,
-        config: {
-          systemInstruction: 'You are a helpful and professional legal assistant for MarocLegal, an application that helps users with legal documents in Morocco. Provide accurate, professional, and concise information. If you are unsure, advise the user to consult a qualified legal professional.',
-        },
+      const response = await fetch('/api/general-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: input,
+          history: messages.slice(1) // Exclude initial assistant message
+        })
       });
 
-      const assistantMessage: Message = { role: 'assistant', text: response.text || 'Sorry, I could not generate a response.' };
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to get AI response');
+      }
+
+      const data = await response.json();
+      const assistantMessage: Message = { role: 'assistant', text: data.text || 'Sorry, I could not generate a response.' };
       setMessages(prev => [...prev, assistantMessage]);
 
       // Log Activity
@@ -59,9 +64,9 @@ export const ChatAssistant: React.FC = () => {
           metadata: { messageLength: input.length }
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Chat error:', error);
-      setMessages(prev => [...prev, { role: 'assistant', text: 'Sorry, an error occurred while processing your request.' }]);
+      setMessages(prev => [...prev, { role: 'assistant', text: `Error: ${error.message || "Sorry, an error occurred while processing your request."}` }]);
     } finally {
       setIsLoading(false);
     }
@@ -90,8 +95,10 @@ export const ChatAssistant: React.FC = () => {
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
               {messages.map((msg, i) => (
                 <div key={i} className={cn("flex", msg.role === 'user' ? "justify-end" : "justify-start")}>
-                  <div className={cn("max-w-[80%] p-3 rounded-lg text-sm", msg.role === 'user' ? "bg-[#c9a84c] text-[#0a1628]" : "bg-white/10 text-gray-200")}>
-                    {msg.text}
+                  <div className={cn("max-w-[80%] p-3 rounded-lg text-sm markdown-content", msg.role === 'user' ? "bg-[#c9a84c] text-[#0a1628]" : "bg-white/10 text-gray-200")}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {msg.text}
+                    </ReactMarkdown>
                   </div>
                 </div>
               ))}

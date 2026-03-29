@@ -18,7 +18,6 @@ import { cn } from '../utils/cn';
 import { Sparkles as SparklesComp } from '../components/ui/sparkles';
 import { TimelineContent } from '../components/ui/timeline-animation';
 import { VerticalCutReveal } from '../components/ui/vertical-cut-reveal';
-import { GoogleGenAI } from "@google/genai";
 
 export const ImageAnalysis: React.FC = () => {
   const { user } = useAuth();
