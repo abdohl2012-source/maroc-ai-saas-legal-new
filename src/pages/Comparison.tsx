@@ -60,8 +60,8 @@ export const Comparison: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          fileUrl1: selectedA.fileUrl, 
-          fileUrl2: selectedB.fileUrl 
+          contractId1: selectedA.id, 
+          contractId2: selectedB.id 
         }),
       });
       const data = await response.json();

@@ -80,7 +80,8 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '50mb' }));
+  app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
   // API routes
   app.get("/api/health", (req, res) => {
@@ -180,18 +181,24 @@ async function startServer() {
 
   app.post("/api/analyze", async (req, res) => {
     try {
-      const { fileUrl, contractId, userId } = req.body;
-      if (!fileUrl || !contractId || !userId) {
-        return res.status(400).json({ error: "fileUrl, contractId, and userId are required" });
+      const { fileUrl, fileData, contractId, userId } = req.body;
+      if ((!fileUrl && !fileData) || !contractId || !userId) {
+        return res.status(400).json({ error: "fileUrl or fileData, contractId, and userId are required" });
       }
 
-      // 1. Download and Parse File
-      const fileResponse = await fetch(fileUrl);
-      if (!fileResponse.ok) {
-        throw new Error(`Failed to download file: ${fileResponse.statusText}`);
+      let buffer: Buffer;
+      if (fileData) {
+        const base64String = fileData.split(',')[1] || fileData;
+        buffer = Buffer.from(base64String, 'base64');
+      } else {
+        // 1. Download and Parse File
+        const fileResponse = await fetch(fileUrl);
+        if (!fileResponse.ok) {
+          throw new Error(`Failed to download file: ${fileResponse.statusText}`);
+        }
+        const arrayBuffer = await fileResponse.arrayBuffer();
+        buffer = Buffer.from(arrayBuffer);
       }
-      const arrayBuffer = await fileResponse.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
       
       let contractText = "";
       try {
@@ -274,7 +281,7 @@ The document may be in Arabic, French, or English. Your analysis MUST be in Engl
         await db.collection('contracts').doc(contractId).update({
           status: 'completed',
           analysis: analysis,
-          text: contractText.slice(0, 10000)
+          text: contractText.slice(0, 900000)
         });
         
         await db.collection('users').doc(userId).update({
@@ -342,19 +349,27 @@ Output ONLY the rewritten clause text. No preamble, no explanation.`;
 
   app.post("/api/compare", async (req, res) => {
     try {
-      const { fileUrl1, fileUrl2 } = req.body;
-      if (!fileUrl1 || !fileUrl2) {
-        return res.status(400).json({ error: "Two file URLs are required" });
+      const { contractId1, contractId2 } = req.body;
+      if (!contractId1 || !contractId2) {
+        return res.status(400).json({ error: "Two contract IDs are required" });
       }
 
-      // 1. Download and Parse both PDFs
-      const [res1, res2] = await Promise.all([fetch(fileUrl1), fetch(fileUrl2)]);
-      const [buf1, buf2] = await Promise.all([res1.arrayBuffer(), res2.arrayBuffer()]);
-      
-      const [pdf1, pdf2] = await Promise.all([
-        pdfParse(Buffer.from(buf1)),
-        pdfParse(Buffer.from(buf2))
+      if (!admin.apps.length) {
+        throw new Error("Firebase Admin is not initialized.");
+      }
+
+      const db = admin.firestore();
+      const [doc1, doc2] = await Promise.all([
+        db.collection('contracts').doc(contractId1).get(),
+        db.collection('contracts').doc(contractId2).get()
       ]);
+
+      if (!doc1.exists || !doc2.exists) {
+        return res.status(404).json({ error: "One or both contracts not found" });
+      }
+
+      const text1 = doc1.data()?.text || "";
+      const text2 = doc2.data()?.text || "";
 
       const prompt = `Act as a Legal Auditor specializing in contract redlining. 
 You will be provided with two versions of a contract: [Original] and [Revised].
@@ -365,10 +380,10 @@ TASK:
 3. Analyze the 'Impact' of each change (Who does it favor?).
 
 [Original]:
-${pdf1.text.slice(0, 20000)}
+${text1.slice(0, 20000)}
 
 [Revised]:
-${pdf2.text.slice(0, 20000)}
+${text2.slice(0, 20000)}
 
 Your task is to provide a JSON comparison with this structure:
 {
