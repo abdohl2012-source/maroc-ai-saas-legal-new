@@ -100,30 +100,6 @@ export const Analysis: React.FC = () => {
     }
   }, [contract?.status]);
 
-  const [redlining, setRedlining] = useState<Record<number, { text: string; loading: boolean }>>({});
-
-  const generateRedline = async (index: number, clauseText: string, riskDescription: string) => {
-    setRedlining(prev => ({ ...prev, [index]: { text: '', loading: true } }));
-    try {
-      const response = await fetch('/api/redline', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          clauseText, 
-          riskDescription, 
-          contractType: contract.analysis?.contract_info?.type 
-        }),
-      });
-      const data = await response.json();
-      if (data.redlinedText) {
-        setRedlining(prev => ({ ...prev, [index]: { text: data.redlinedText, loading: false } }));
-      }
-    } catch (err) {
-      console.error("Redline error:", err);
-      setRedlining(prev => ({ ...prev, [index]: { text: 'Failed to generate redline.', loading: false } }));
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center bg-[#001a33] min-h-screen">
@@ -212,10 +188,7 @@ export const Analysis: React.FC = () => {
   }
 
   const analysis = contract.analysis;
-  const rawRiskScore = analysis?.scores?.risk_score || analysis?.risk_score || 0;
-  const riskScore = rawRiskScore > 10 ? Math.round(rawRiskScore / 10) : rawRiskScore;
-  const complianceScore = analysis?.scores?.compliance_score || 0;
-  const leverageScore = analysis?.scores?.negotiation_leverage || 0;
+  const healthScore = analysis?.analytics_dashboard?.overall_health_score || 0;
 
   return (
     <div className="min-h-screen mx-auto relative bg-[#001a33] overflow-x-hidden w-full" ref={pageRef}>
@@ -288,11 +261,11 @@ export const Analysis: React.FC = () => {
                 customVariants={revealVariants}
                 className="lg:col-span-1 space-y-8"
               >
-                {/* Risk Gauge Card */}
+                {/* Health Score Card */}
                 <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-gray-50 shadow-[0px_-13px_300px_0px_#d4af3710]">
                   <h3 className="text-white font-bold mb-8 flex items-center gap-2 font-serif">
                     <ShieldAlert className="w-5 h-5 text-[#d4af37]" />
-                    Risk Assessment
+                    Overall Health Score
                   </h3>
                   
                   <div className="flex flex-col items-center text-center">
@@ -308,89 +281,80 @@ export const Analysis: React.FC = () => {
                           fill="none" stroke="currentColor" 
                           strokeWidth="10" strokeDasharray="283"
                           initial={{ strokeDashoffset: 283 }}
-                          animate={{ strokeDashoffset: 283 - (283 * riskScore) / 10 }}
+                          animate={{ strokeDashoffset: 283 - (283 * healthScore) / 100 }}
                           transition={{ duration: 1.5, ease: "easeOut" }}
                           className={cn(
-                            riskScore >= 7 ? "text-red-500" : riskScore >= 4 ? "text-yellow-500" : "text-emerald-500"
+                            healthScore < 40 ? "text-red-500" : healthScore < 70 ? "text-yellow-500" : "text-emerald-500"
                           )}
                           strokeLinecap="round"
                         />
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-4xl font-bold text-white">{riskScore}</span>
-                        <span className="text-xs text-gray-400 uppercase font-bold">Score / 10</span>
+                        <span className="text-4xl font-bold text-white">{healthScore}</span>
+                        <span className="text-xs text-gray-400 uppercase font-bold">Score / 100</span>
                       </div>
                     </div>
                     
                     <div className={cn(
                       "px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-6 border",
-                      riskScore >= 7 ? "bg-red-500/10 text-red-500 border-red-500/30" : riskScore >= 4 ? "bg-yellow-500/10 text-yellow-500 border-yellow-500/30" : "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
+                      healthScore < 40 ? "bg-red-500/10 text-red-500 border-red-500/30" : healthScore < 70 ? "bg-yellow-500/10 text-yellow-500 border-yellow-500/30" : "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
                     )}>
-                      {riskScore >= 7 ? 'High Risk' : riskScore >= 4 ? 'Moderate Risk' : 'Low Risk'}
+                      {healthScore < 40 ? 'Critical Risk' : healthScore < 70 ? 'Needs Review' : 'Healthy'}
                     </div>
-                    
-                    <p className="text-sm text-gray-300 leading-relaxed print:text-gray-700">
-                      {analysis.risk_rationale || analysis.risk_justification}
-                    </p>
+                  </div>
 
-                    <div className="grid grid-cols-2 gap-4 w-full mt-8 pt-8 border-t border-[#d4af37]/10">
-                      <div className="text-center">
-                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Compliance</p>
-                        <p className="text-xl font-bold text-white">{complianceScore}%</p>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Leverage</p>
-                        <p className="text-xl font-bold text-white">{leverageScore}/10</p>
-                      </div>
+                  <div className="space-y-4 mt-8 pt-8 border-t border-[#d4af37]/10">
+                    <div className="flex justify-between items-center py-2 border-b border-white/5">
+                      <span className="text-sm text-gray-400">Lawyer Effort Saved</span>
+                      <span className="text-sm text-white font-medium">{analysis.analytics_dashboard?.lawyer_effort_saved_hours}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-2 border-b border-white/5">
+                      <span className="text-sm text-gray-400">Primary Law</span>
+                      <span className="text-sm text-white font-medium text-right max-w-[60%]">{analysis.analytics_dashboard?.primary_law_reference}</span>
                     </div>
                   </div>
                 </div>
 
+                {/* Comparison Metrics */}
                 <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
                   <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
-                    <FileText className="w-5 h-5 text-[#d4af37]" />
-                    Contract Details
+                    <Scale className="w-5 h-5 text-[#d4af37]" />
+                    Comparison Metrics
                   </h3>
                   <div className="space-y-4">
                     <div className="flex justify-between items-center py-2 border-b border-white/5">
-                      <span className="text-sm text-gray-400">Type</span>
-                      <span className="text-sm text-white font-medium">{analysis.contract_info?.type}</span>
+                      <span className="text-sm text-gray-400">Fairness Balance</span>
+                      <span className="text-sm text-white font-medium">{analysis.comparison_metrics?.fairness_balance}</span>
                     </div>
                     <div className="flex justify-between items-center py-2 border-b border-white/5">
-                      <span className="text-sm text-gray-400">Jurisdiction</span>
-                      <span className="text-sm text-white font-medium">{analysis.contract_info?.jurisdiction}</span>
-                    </div>
-                    <div className="py-2">
-                      <span className="text-sm text-gray-400 block mb-3">Parties Involved</span>
-                      <div className="flex flex-wrap gap-2">
-                        {analysis.contract_info?.parties?.map((party: string, i: number) => (
-                          <span key={i} className="px-3 py-1 bg-[#d4af37]/5 rounded-lg text-xs text-white border border-[#d4af37]/30">
-                            {party}
-                          </span>
-                        ))}
-                      </div>
+                      <span className="text-sm text-gray-400">Market Standard Match</span>
+                      <span className="text-sm text-white font-medium">{analysis.comparison_metrics?.market_standard_match}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
-                  <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
-                    <Calendar className="w-5 h-5 text-[#d4af37]" />
-                    Key Dates
-                  </h3>
-                  <div className="space-y-4">
-                    {analysis.key_dates?.map((date: any, i: number) => (
-                      <div key={i} className="p-4 bg-[#d4af37]/5 rounded-xl border border-[#d4af37]/30">
-                        <p className="text-sm font-bold text-white mb-1">{date.date}</p>
-                        <p className="text-xs text-gray-300 mb-2">{date.event}</p>
-                        <p className="text-[10px] text-gray-400 italic leading-relaxed">{date.significance}</p>
-                      </div>
-                    ))}
+                {/* Timeline Events */}
+                {analysis.timeline_events && analysis.timeline_events.length > 0 && (
+                  <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
+                    <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
+                      <Calendar className="w-5 h-5 text-[#d4af37]" />
+                      Timeline Events
+                    </h3>
+                    <div className="space-y-4">
+                      {analysis.timeline_events.map((event: any, i: number) => (
+                        <div key={i} className="p-4 bg-[#d4af37]/5 rounded-xl border border-[#d4af37]/30">
+                          <p className="text-sm font-bold text-white mb-1">{event.estimated_date}</p>
+                          <p className="text-xs text-[#d4af37] font-bold mb-2">{event.event_name}</p>
+                          <p className="text-[10px] text-gray-300 mb-1">Trigger: {event.trigger_condition}</p>
+                          <p className="text-[10px] text-red-400 italic leading-relaxed">Penalty: {event.penalty_if_missed}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </TimelineContent>
 
-              {/* Right Column: Key Clauses & Dangerous Clauses */}
+              {/* Right Column: Actionable Clauses & Next Steps */}
               <TimelineContent
                 as="div"
                 animationNum={2}
@@ -398,95 +362,35 @@ export const Analysis: React.FC = () => {
                 customVariants={revealVariants}
                 className="lg:col-span-2 space-y-8"
               >
-                <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
-                  <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
-                    <BookOpen className="w-5 h-5 text-[#d4af37]" />
-                    Executive Summary
-                  </h3>
-                  {analysis.executive_summary && (
-                    <p className="text-sm text-gray-300 leading-relaxed mb-6 italic border-l-2 border-[#d4af37]/30 pl-4">
-                      {analysis.executive_summary}
-                    </p>
-                  )}
-                  <ul className="space-y-4">
-                    {(analysis.summary || []).map((point: string, i: number) => (
-                      <li key={i} className="flex items-start gap-3 text-gray-300 text-sm leading-relaxed print:text-black">
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#d4af37] shrink-0 mt-2"></div>
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {(analysis.strategic_recommendations || analysis.recommendations) && (
+                {/* Next Steps Checklist */}
+                {analysis.next_steps_checklist && analysis.next_steps_checklist.length > 0 && (
                   <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
                     <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
-                      <Zap className="w-5 h-5 text-[#d4af37]" />
-                      Strategic Recommendations
+                      <CheckCircle className="w-5 h-5 text-emerald-500" />
+                      Next Steps Checklist
                     </h3>
                     <ul className="space-y-4">
-                      {(analysis.strategic_recommendations || analysis.recommendations || []).map((rec: string, i: number) => (
+                      {analysis.next_steps_checklist.map((step: string, i: number) => (
                         <li key={i} className="flex items-start gap-3 text-gray-300 text-sm leading-relaxed print:text-black">
-                          <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-1" />
-                          {rec}
+                          <div className="w-1.5 h-1.5 rounded-full bg-[#d4af37] shrink-0 mt-2"></div>
+                          {step}
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
 
-                {analysis.key_clauses && analysis.key_clauses.length > 0 && (
-                  <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
-                    <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
-                      <Scale className="w-5 h-5 text-[#d4af37]" />
-                      Important Clauses
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {analysis.key_clauses.map((clause: any, i: number) => (
-                        <div key={i} className="p-6 bg-[#d4af37]/5 rounded-xl border border-[#d4af37]/30">
-                          <h4 className="text-sm font-bold text-white mb-3">{clause.title}</h4>
-                          <p className="text-xs text-gray-300 leading-relaxed mb-4 line-clamp-3 italic">"{clause.content}"</p>
-                          <div className="text-[10px] font-bold text-[#d4af37] uppercase tracking-wider bg-[#d4af37]/10 px-2 py-1 rounded inline-block border border-[#d4af37]/30">{clause.importance}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {analysis.missing_clauses && analysis.missing_clauses.length > 0 && (
-                  <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-8 print:border-black print:bg-white shadow-[0px_-13px_300px_0px_#d4af3710]">
-                    <h3 className="text-white font-bold mb-6 flex items-center gap-2 font-serif">
-                      <ShieldAlert className="w-5 h-5 text-red-500" />
-                      Missing Essential Clauses
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {analysis.missing_clauses.map((clause: any, i: number) => (
-                        <div key={i} className="p-4 bg-red-500/5 rounded-xl border border-red-500/20">
-                          {typeof clause === 'string' ? (
-                            <p className="text-sm text-gray-300">{clause}</p>
-                          ) : (
-                            <>
-                              <h4 className="text-sm font-bold text-white mb-1">{clause.title}</h4>
-                              <p className="text-xs text-gray-400">{clause.description}</p>
-                            </>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-2xl font-bold text-white flex items-center gap-3 print:text-black font-serif">
                     <AlertTriangle className="w-6 h-6 text-red-500" />
-                    Flagged Clauses
+                    Actionable Clauses
                   </h3>
                   <span className="text-xs font-bold text-gray-400 bg-[#d4af37]/5 px-3 py-1 rounded-full border border-[#d4af37]/30">
-                    {analysis.dangerous_clauses?.length || 0} Issues Found
+                    {analysis.actionable_clauses?.length || 0} Issues Found
                   </span>
                 </div>
                 
-                {analysis.dangerous_clauses?.length === 0 ? (
+                {analysis.actionable_clauses?.length === 0 ? (
                   <div className="bg-gradient-to-r from-[#00264d] via-[#001a33] to-[#00264d] border border-[#d4af37]/30 rounded-2xl p-12 text-center shadow-[0px_-13px_300px_0px_#d4af3710]">
                     <CheckCircle className="w-12 h-12 text-emerald-500/20 mx-auto mb-4" />
                     <h4 className="text-xl font-bold text-white mb-2">No High-Risk Clauses Found</h4>
@@ -494,7 +398,7 @@ export const Analysis: React.FC = () => {
                   </div>
                 ) : (
                   <div className="space-y-6">
-                    {analysis.dangerous_clauses?.map((clause: any, i: number) => (
+                    {analysis.actionable_clauses?.map((clause: any, i: number) => (
                       <motion.div 
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -505,72 +409,47 @@ export const Analysis: React.FC = () => {
                         <div className="flex items-center justify-between mb-6">
                           <div className={cn(
                             "px-3 py-1 rounded text-[10px] font-bold uppercase tracking-wider border",
-                            (clause.severity === 'danger' || clause.severity === 'High') ? 'bg-red-500/10 text-red-500 border-red-500/30' : 
-                            (clause.severity === 'warning' || clause.severity === 'Medium') ? 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30' : 
+                            clause.severity === 'CRITICAL' ? 'bg-red-500/10 text-red-500 border-red-500/30' : 
+                            clause.severity === 'WARNING' ? 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30' : 
                             'bg-blue-500/10 text-blue-500 border-blue-500/30'
                           )}>
-                            {(clause.severity === 'danger' || clause.severity === 'High') ? 'Critical Risk' : (clause.severity === 'warning' || clause.severity === 'Medium') ? 'Warning' : 'Observation'}
+                            {clause.severity}
                           </div>
-                          <span className="text-gray-500 font-bold text-xs">#{i + 1}</span>
+                          <span className="text-gray-500 font-bold text-xs">{clause.location}</span>
                         </div>
-                        
-                        <h4 className="text-white font-bold text-xl mb-6 font-serif">{clause.clause_title}</h4>
                         
                         <div className="bg-[#d4af37]/5 rounded-xl p-6 border-l-4 border-[#d4af37] font-serif italic text-gray-300 text-lg leading-relaxed print:bg-gray-50 print:text-black mb-8">
-                          "{clause.clause_text}"
+                          "{clause.original_text}"
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                          <div className="space-y-3">
-                            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                              <AlertTriangle className="w-4 h-4 text-red-500" />
-                              Risk Description
-                            </h4>
-                            <p className="text-sm text-gray-300 leading-relaxed print:text-black">
-                              {clause.issue || clause.risk_description}
-                            </p>
-                          </div>
-                          <div className="space-y-3">
-                            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                              <BookOpen className="w-4 h-4 text-[#d4af37]" />
-                              Legal Reference
-                            </h4>
-                            <div className="bg-[#d4af37]/5 border border-[#d4af37]/30 rounded-xl p-4 print:border-black">
-                              <p className="text-sm text-white font-medium leading-relaxed">
-                                {clause.legal_reference}
-                              </p>
-                            </div>
-                          </div>
+                        <div className="space-y-3 mb-8">
+                          <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-red-500" />
+                            Legal Issue (Moroccan Law)
+                          </h4>
+                          <p className="text-sm text-gray-300 leading-relaxed print:text-black">
+                            {clause.legal_issue}
+                          </p>
                         </div>
 
                         <div className="mt-8 pt-8 border-t border-white/5 space-y-6">
                           <div className="flex items-center justify-between">
-                            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Mitigation Suggestion</h4>
-                            <button 
-                              onClick={() => generateRedline(i, clause.clause_text, clause.issue || clause.risk_description)}
-                              disabled={redlining[i]?.loading}
-                              className="text-xs font-bold text-[#d4af37] hover:opacity-80 flex items-center gap-2 transition-colors disabled:opacity-50"
-                            >
-                              <Sparkles className="w-4 h-4" />
-                              {redlining[i]?.loading ? 'Generating...' : 'Generate Redline'}
-                            </button>
+                            <h4 className="text-xs font-bold text-emerald-500 uppercase tracking-wider flex items-center gap-2">
+                              <CheckCircle className="w-4 h-4" /> Proposed Fix ({clause.action_type})
+                            </h4>
                           </div>
-                          <p className="text-sm text-white leading-relaxed font-medium">{clause.remedy || clause.mitigation_suggestion}</p>
                           
-                          {redlining[i]?.text && (
+                          {clause.proposed_fix && (
                             <motion.div 
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
-                              className="bg-[#d4af37]/10 border border-[#d4af37]/30 rounded-xl p-6 mt-4"
+                              className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-6 mt-4"
                             >
-                              <h5 className="text-xs font-bold text-[#d4af37] uppercase tracking-wider mb-4 flex items-center gap-2">
-                                <CheckCircle className="w-4 h-4" /> Recommended Counter-Clause
-                              </h5>
                               <p className="text-sm text-gray-200 italic leading-relaxed">
-                                "{redlining[i].text}"
+                                "{clause.proposed_fix}"
                               </p>
                               <button 
-                                onClick={() => navigator.clipboard.writeText(redlining[i].text)}
+                                onClick={() => navigator.clipboard.writeText(clause.proposed_fix)}
                                 className="mt-4 text-xs font-bold text-gray-400 hover:text-white flex items-center gap-2 transition-colors"
                               >
                                 <Copy className="w-4 h-4" /> Copy to Clipboard

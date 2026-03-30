@@ -203,50 +203,54 @@ async function startServer() {
       }
 
       // 2. Call OpenRouter API
-      const prompt = `Act as a Senior Moroccan Legal Consultant with 20+ years of experience in the "Droit des Obligations et des Contrats" (D.O.C). 
-Your goal is to perform a rigorous legal audit on the provided document.
+      const prompt = `Act as a Senior Legal Engineer and Moroccan Jurisprudence Expert. Your goal is to transform a raw legal contract into a structured, actionable intelligence dashboard.
 
-CRITICAL RULES:
-1. Reference specific Moroccan legal principles where applicable (D.O.C, Labor Code, Law 31-08, etc.).
-2. Identify "Hidden Traps" that could disadvantage the user.
-3. Be extremely critical of liability and termination clauses.
+CRITICAL INSTRUCTIONS:
+1. PRECISION: You must map every analysis to a specific clause number or page.
+2. MOROCCAN DOC: Evaluate all liabilities based on the Moroccan Code of Obligations and Contracts (D.O.C).
+3. REDLINING: For every "Danger" identified, you MUST provide a "Safe Version" in the same language as the contract.
+4. CALENDAR EXTRACTION: Identify every deadline, grace period, and renewal date as a discrete data point.
 
 Contract Text:
 ${contractText.slice(0, 40000)}
 
-Your task is to provide a "Maximized Analysis" in JSON format with the following structure:
+Your task is to provide the analysis in STRICT JSON format with the following structure:
 {
-  "contract_info": { "type": string, "parties": string[], "jurisdiction": string, "language": string },
-  "executive_summary": string,
-  "summary": string[],
-  "risk_score": number (0-100),
-  "risk_rationale": string,
-  "key_dates": [{ "event": string, "date": string, "significance": string }],
-  "financial_terms": { "total_value": string, "payment_schedule": string, "penalties": string },
-  "obligations": [{ "party": string, "responsibility": string }],
-  "dangerous_clauses": [{ 
-    "clause_title": string, 
-    "clause_text": string, 
-    "issue": string, 
-    "risk_description": string, 
-    "legal_reference": string, 
-    "severity": "High"|"Medium"|"Low", 
-    "remedy": string,
-    "mitigation_suggestion": string 
-  }],
-  "key_clauses": [{ "title": string, "content": string, "importance": string }],
-  "missing_clauses": [{ "title": string, "description": string, "importance": string }],
-  "legal_references": string[],
-  "scores": { "risk_score": number (0-10), "compliance_score": number, "negotiation_leverage": number },
-  "risk_justification": string,
-  "strategic_recommendations": string[],
-  "recommendations": string[]
+  "analytics_dashboard": {
+    "overall_health_score": 0-100,
+    "lawyer_effort_saved_hours": "Estimated hours saved by using this AI tool",
+    "primary_law_reference": "Main Moroccan law applicable to this specific contract type"
+  },
+  "actionable_clauses": [
+    {
+      "id": "unique_id_1",
+      "original_text": "Full text of the problematic clause",
+      "location": "Page X, Section Y",
+      "severity": "CRITICAL | WARNING | INFO",
+      "legal_issue": "Why this is dangerous under Moroccan Law",
+      "proposed_fix": "Professional legal rewrite ready for copy-pasting",
+      "action_type": "DELETE | MODIFY | ADD_PROTECTION"
+    }
+  ],
+  "timeline_events": [
+    {
+      "event_name": "E.g., Payment Deadline, Notice Period",
+      "trigger_condition": "E.g., 30 days after signing",
+      "estimated_date": "YYYY-MM-DD if absolute, or 'Relative' description",
+      "penalty_if_missed": "Description of consequences"
+    }
+  ],
+  "comparison_metrics": {
+    "fairness_balance": "0% (Favors Counterparty) to 100% (Favors User)",
+    "market_standard_match": "High/Low compared to Moroccan market standards"
+  },
+  "next_steps_checklist": ["Step 1: Renegotiate Clause X", "Step 2: Add Annex for Y"]
 }
 
-The document may be in Arabic, French, or English. Your analysis MUST be in English. Output ONLY the JSON object.`;
+The document may be in Arabic, French, or English. Your analysis MUST be in English, except for the "proposed_fix" which MUST be in the same language as the original contract text. Output ONLY the JSON object.`;
 
       const aiResponse = await callOpenRouter([
-        { role: "system", content: "You are the ultimate Moroccan Legal AI Auditor. You output ONLY valid JSON. Be extremely critical and thorough. Use professional legal terminology. Ensure every dangerous clause has a specific Moroccan legal reference. Identify hidden traps and critical liability issues." },
+        { role: "system", content: "You are a Senior Legal Engineer and Moroccan Jurisprudence Expert. You output ONLY valid JSON." },
         { role: "user", content: prompt }
       ], "google/gemini-2.0-flash-001", true);
 
